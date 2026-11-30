@@ -76,6 +76,15 @@ class IslandService : AccessibilityService() {
         controller = IslandController(scope)
         lifecycleOwner.start()
 
+        // The island never reads accessibility events. Asking for none means apps don't have to
+        // build and send an event to us on every window change.
+        runCatching {
+            serviceInfo = serviceInfo.apply {
+                eventTypes = 0
+                notificationTimeout = 1_000
+            }
+        }
+
         controller.globalAction = { performGlobalAction(it) }
         val firstParams = displayParams(DisplayState(Prefs.island.value, interactive = false, focusable = false, large = false))
         addDisplayWindow(firstParams)
@@ -536,9 +545,13 @@ class IslandService : AccessibilityService() {
         // Android never shows "display over other apps" windows on the lock screen, so while
         // locked the island uses its normal (accessibility) layer instead.
         val under = cfg.underStatusBar(this) && !locked.value
+        // While collapsed the window is only pill-high in both layers. A full-width, ~470 dp tall
+        // see-through window on top of every app made the system compose (and blend) a big extra
+        // layer on every frame of whatever app was open. It grows (height only, top stays put, so
+        // nothing moves) the moment the island starts opening, and shrinks after it has closed.
         val heightPx = if (state.pinnedHeightPx > 0) {
             state.pinnedHeightPx + (2 * density).roundToInt()
-        } else if (under && !state.large) {
+        } else if (!state.large) {
             (cfg.height * density).roundToInt()
         } else {
             ((cfg.height + EXPANDED_CONTENT_DP) * density).roundToInt()

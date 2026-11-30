@@ -19,12 +19,8 @@ import android.os.SystemClock
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -966,9 +962,7 @@ private val GeminiColors = listOf(Color(0xFF4F8BFF), Color(0xFF9B72F3), Color(0x
 /** A soft four-point sparkle that slowly turns and shimmers through the Gemini colors. */
 @Composable
 private fun GeminiSparkle(size: Dp) {
-    val t by rememberInfiniteTransition(label = "gem").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(3_000, easing = androidx.compose.animation.core.LinearEasing)), label = "gt",
-    )
+    val clock = rememberAnimSeconds(running = true, fps = 24)
     val colors = GeminiColors.map { mono(it) }
     Box(
         Modifier.size(size).drawBehind {
@@ -982,6 +976,7 @@ private fun GeminiSparkle(size: Dp) {
                 quadraticBezierTo(c.x, c.y, c.x, c.y - r)
                 close()
             }
+            val t = clock.value / 3f % 1f
             rotate(t * 90f, c) {
                 drawPath(p, Brush.sweepGradient(colors + colors.first(), center = c))
             }
@@ -993,9 +988,7 @@ private fun GeminiSparkle(size: Dp) {
 @Composable
 private fun GeminiCompact(cfg: IslandConfig) {
     val h = cfg.height.dp
-    val phase by rememberInfiniteTransition(label = "gw").animateFloat(
-        0f, (2 * Math.PI).toFloat(), infiniteRepeatable(tween(1_400, easing = androidx.compose.animation.core.LinearEasing)), label = "gp",
-    )
+    val clock = rememberAnimSeconds(running = true, fps = 24)
     val colors = GeminiColors.map { mono(it) }
     Row(
         modifier = Modifier.size(cfg.width.dp + IslandService.MINI_EXTRA_DP.dp, h).padding(horizontal = 9.dp),
@@ -1005,6 +998,7 @@ private fun GeminiCompact(cfg: IslandConfig) {
         GeminiSparkle(h - 14.dp)
         Box(
             Modifier.size(width = 34.dp, height = 16.dp).drawBehind {
+                val phase = (clock.value / 1.4f % 1f) * 2f * Math.PI.toFloat()
                 val bars = 5
                 val gap = 3.dp.toPx()
                 val bw = (size.width - gap * (bars - 1)) / bars
@@ -1023,17 +1017,9 @@ private fun GeminiCompact(cfg: IslandConfig) {
     }
 }
 
-/** Wall-clock time that updates every half second (for timers). */
+/** Wall-clock time for timers: ticks on each second, pauses while the screen is off. */
 @Composable
-private fun rememberWallClock(): Long {
-    val t by produceState(System.currentTimeMillis()) {
-        while (true) {
-            value = System.currentTimeMillis()
-            delay(500)
-        }
-    }
-    return t
-}
+private fun rememberWallClock(): Long = rememberSecondClock().value
 
 // --------------------------------------------------------- flashlight card
 
@@ -2035,12 +2021,8 @@ private fun ScrubBar(s: MediaState, controller: IslandController) {
 @Composable
 private fun WavyProgress(fraction: Float, waving: Boolean, thickness: Dp, active: Boolean) {
     val amplitude by animateFloatAsState(if (waving) 1f else 0f, tween(400), label = "amp")
-    val phase by rememberInfiniteTransition(label = "wave").animateFloat(
-        initialValue = 0f,
-        targetValue = (2 * Math.PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(1600, easing = androidx.compose.animation.core.LinearEasing)),
-        label = "phase",
-    )
+    // Only ticks while the wave is visible; frozen (no redraws) once it's flat.
+    val waveT = rememberAnimSeconds(running = waving || amplitude > 0f, fps = 30)
     val playedColor = Color.White.copy(alpha = if (active) 0.95f else 0.85f)
     val restColor = Color.White.copy(alpha = 0.2f)
     Box(
@@ -2053,6 +2035,7 @@ private fun WavyProgress(fraction: Float, waving: Boolean, thickness: Dp, active
                 val endX = size.width * fraction.coerceIn(0f, 1f)
                 val amp = (size.height / 2f - stroke / 2f) * 0.75f * amplitude
                 val wavelength = 22.dp.toPx()
+                val phase = (waveT.value / 1.6f % 1f) * 2f * Math.PI.toFloat()
 
                 // Remaining part: flat line
                 if (endX < size.width) {
@@ -2114,35 +2097,42 @@ private fun Cover(art: Bitmap?, size: Dp, corner: Dp) {
     }
 }
 
-/** Little animated equalizer, tinted with the cover's color. */
+/**
+ * Little animated equalizer, tinted with the cover's color. Drawn in one draw call at a capped
+ * frame rate (it's on screen all the time while music plays) and frozen while paused.
+ */
 @Composable
 private fun Bars(color: Color, playing: Boolean, modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "bars")
-    val durations = listOf(520, 380, 610, 450)
-    val heights = durations.mapIndexed { i, d ->
-        transition.animateFloat(
-            initialValue = 0.25f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(d, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "bar$i",
-        )
-    }
-    Row(
-        modifier = modifier.height(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        heights.forEach { h ->
-            Box(
-                Modifier
-                    .width(3.dp)
-                    .fillMaxHeight(if (playing) h.value else 0.25f)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(color.copy(alpha = 0.9f))
-            )
-        }
-    }
+    val t = rememberAnimSeconds(running = playing, fps = 20)
+    val c = color.copy(alpha = 0.9f)
+    Box(
+        modifier
+            .size(width = 18.dp, height = 16.dp)
+            .drawBehind {
+                val gap = 2.dp.toPx()
+                val bw = 3.dp.toPx()
+                val sec = t.value
+                for (i in 0 until 4) {
+                    val f = if (playing) {
+                        // Same feel as before: each bar bounces between 25% and 100% at its own speed.
+                        val period = BAR_PERIODS[i]
+                        val x = (sec % period) / period
+                        val tri = if (x < 0.5f) x * 2f else (1f - x) * 2f
+                        0.25f + 0.75f * FastOutSlowInEasing.transform(tri)
+                    } else 0.25f
+                    val bh = size.height * f
+                    drawRoundRect(
+                        color = c,
+                        topLeft = Offset(i * (bw + gap), (size.height - bh) / 2f),
+                        size = Size(bw, bh),
+                        cornerRadius = CornerRadius(2.dp.toPx()),
+                    )
+                }
+            }
+    )
 }
+
+private val BAR_PERIODS = floatArrayOf(1.04f, 0.76f, 1.22f, 0.90f)
 
 /** Subtle frosted-glass circle button: translucent fill + hairline edge, no solid colors. */
 @Composable
