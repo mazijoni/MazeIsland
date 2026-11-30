@@ -31,6 +31,8 @@ data class IslandConfig(
     val width: Float = 110f,
     val height: Float = 34f,
     val showAllNotifications: Boolean = false,
+    /** Show notifications as island cards. Off = Android's normal pop-ups only. */
+    val islandNotifications: Boolean = false,
     val hideSystemPopups: Boolean = false,
     /** Gap between the expanded island and the screen edges. */
     val expandedMargin: Float = 8f,
@@ -101,6 +103,7 @@ object Prefs {
             width = sp.getFloat("width", d.width),
             height = sp.getFloat("height", d.height),
             showAllNotifications = sp.getBoolean("showAll", d.showAllNotifications),
+            islandNotifications = sp.getBoolean("islandNotifs", d.islandNotifications),
             hideSystemPopups = sp.getBoolean("hidePopups", d.hideSystemPopups),
             expandedMargin = sp.getFloat("expMargin", d.expandedMargin),
             expandedCorner = sp.getFloat("expCorner", d.expandedCorner),
@@ -153,6 +156,7 @@ object Prefs {
             .putFloat("width", c.width)
             .putFloat("height", c.height)
             .putBoolean("showAll", c.showAllNotifications)
+            .putBoolean("islandNotifs", c.islandNotifications)
             .putBoolean("hidePopups", c.hideSystemPopups)
             .putFloat("expMargin", c.expandedMargin)
             .putFloat("expCorner", c.expandedCorner)

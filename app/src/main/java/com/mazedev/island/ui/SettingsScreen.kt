@@ -419,10 +419,17 @@ private fun IslandCard() {
         ToggleRow("Monochrome (white instead of colors, except music & charging)", cfg.monochrome) { v ->
             Prefs.updateIsland { it.copy(monochrome = v) }
         }
-        ToggleRow("Pop up all notifications (not just messages)", cfg.showAllNotifications) { v ->
-            Prefs.updateIsland { it.copy(showAllNotifications = v) }
+        ToggleRow("Show notifications in the island", cfg.islandNotifications) { v ->
+            Prefs.updateIsland { it.copy(islandNotifications = v) }
         }
-        PopupReplacementRow(cfg.hideSystemPopups)
+        if (cfg.islandNotifications) {
+            ToggleRow("Pop up all notifications (not just messages)", cfg.showAllNotifications) { v ->
+                Prefs.updateIsland { it.copy(showAllNotifications = v) }
+            }
+            PopupReplacementRow(cfg.hideSystemPopups)
+        } else {
+            Text("Notifications use Android's normal pop-ups.", color = Muted, fontSize = 12.sp)
+        }
 
         Spacer(Modifier.height(8.dp))
         Text("Position & size", fontWeight = FontWeight.Medium)

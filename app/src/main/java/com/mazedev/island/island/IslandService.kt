@@ -172,7 +172,13 @@ class IslandService : AccessibilityService() {
         scope.launch {
             Prefs.island.collect { cfg -> applyPopupSetting(cfg) }
         }
-        scope.launch { MediaRepository.notifications.collect { controller.showNotification(it) } }
+        // Notifications only open the island when that's turned on; otherwise Android's own
+        // pop-ups show them as usual.
+        scope.launch {
+            MediaRepository.notifications.collect {
+                if (Prefs.island.value.islandNotifications) controller.showNotification(it)
+            }
+        }
         // "Share to Maze Island" from YouTube → play it in the island.
         scope.launch { VideoRequests.requests.collect { controller.showVideo(it) } }
 
@@ -490,10 +496,11 @@ class IslandService : AccessibilityService() {
 
     /** Turns the system's own pop-up banners off while the island is on (if allowed). */
     private fun applyPopupSetting(cfg: IslandConfig) {
-        val hide = cfg.enabled && cfg.hideSystemPopups
+        val hide = cfg.enabled && cfg.islandNotifications && cfg.hideSystemPopups
         if (hide) {
             if (HeadsUp.setSystemPopups(this, enabled = false)) popupsHiddenByUs = true
-        } else if (popupsHiddenByUs) {
+        } else if (popupsHiddenByUs || cfg.hideSystemPopups) {
+            // Also covers pop-ups we turned off in an earlier run (the switch is remembered).
             HeadsUp.setSystemPopups(this, enabled = true)
             popupsHiddenByUs = false
         }
