@@ -29,6 +29,12 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".AppsActivity"
+            android:exported="false"
+            android:label="@string/shortcuts"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
         <service
             android:name=".IslandService"
             android:exported="true"

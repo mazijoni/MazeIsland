@@ -48,6 +48,10 @@ settings! {
         width "Width" "" slide(60.0, 200.0, 2.0, "") => 104.0;
         height "Height" "" slide(22.0, 46.0, 1.0, "") => 32.0;
     }
+    "Closed" {
+        closed "Shape when closed" "Pinhole hides the island over the camera until there's music, a timer or a call. Always pinhole waits for your tap." Kind::Choice(&["Pill", "Pinhole", "Always pinhole"]) => 0.0;
+        hole "Pinhole size" "" slide(14.0, 48.0, 1.0, "") => 26.0;
+    }
     "Look" {
         idle_pill "Show when nothing is happening" "Off hides it until there's something to show." Kind::Toggle => 1.0;
         roundness "Corner roundness when open" "" slide(8.0, 48.0, 1.0, "") => 34.0;

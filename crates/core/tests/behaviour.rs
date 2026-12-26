@@ -266,7 +266,11 @@ fn tap_opens_at_once_without_a_double_tap_action() {
 #[test]
 fn swiping_down_opens_even_when_android_takes_the_gesture() {
     let mut p = Phone::new();
-    p.event(ev::ACTIVITY, "Timer", &[5.0, 0.0, 0.0, 0.0, 300_000.0, 1.0, -1.0]);
+    p.event(
+        ev::ACTIVITY,
+        "Timer",
+        &[5.0, 0.0, 0.0, 0.0, 300_000.0, 1.0, -1.0],
+    );
     p.run(700.0);
     p.swipe((MID, PILL_Y), (MID, 120.0));
     assert!(p.open());
@@ -461,6 +465,49 @@ fn stays_on_screen_wherever_the_camera_is() {
             assert!(l >= 0.0 && r <= 411.0 && r - l > 40.0);
         }
     }
+}
+
+#[test]
+fn a_pinhole_sits_on_the_camera_and_grows_for_music() {
+    let mut p = Phone::new();
+    p.set(Set::closed, 1.0);
+    p.set(Set::hole, 24.0);
+    p.run(800.0);
+    // The black circle: the only rectangle drawn.
+    let circle = |p: &Phone| {
+        let i = (p.out[0] as usize..p.out.len())
+            .find(|&i| p.out[i] == 5 && p.out[i + 6] == 0xFF00_0000u32 as i32)
+            .unwrap();
+        [1, 2, 3, 4, 5].map(|n| f32::from_bits(p.out[i + n] as u32))
+    };
+    assert_eq!(
+        circle(&p),
+        [MID - 12.0, 12.0, MID + 12.0, 36.0, 12.0],
+        "round, centred where the pill was"
+    );
+    let [l, _, r, _] = p.area();
+    assert!((44.0..60.0).contains(&(r - l)), "still easy to hit");
+
+    p.song(1, true);
+    p.run(800.0);
+    let [l, _, r, _] = circle(&p)[..4].try_into().unwrap();
+    assert!(r - l > 100.0, "grew for the song");
+
+    p.set(Set::closed, 2.0);
+    p.run(800.0);
+    assert_eq!(circle(&p)[2] - circle(&p)[0], 24.0, "always a pinhole");
+    let before = p.frames;
+    p.run(10_000.0);
+    assert!(p.frames - before <= 2, "and asleep, even with music");
+    p.tap(MID, PILL_Y);
+    p.run(1000.0);
+    assert!(p.open());
+    p.tap(MID, 8.0 + 32.0 + 10.0 + 130.0);
+    assert_eq!(
+        p.did(act::MEDIA_TOGGLE),
+        Some((1, 0.0)),
+        "a tap still opens the song"
+    );
 }
 
 /// Thirty thousand random events and touches, including nonsense values.

@@ -54,7 +54,7 @@ fn icon_of(a: &Activity) -> (Icon, u32) {
 }
 
 impl Island {
-    fn pill(&self) -> f32 {
+    pub(crate) fn pill(&self) -> f32 {
         self.settings.get(Set::height)
     }
 
@@ -75,6 +75,10 @@ impl Island {
         let top = pill + 10.0;
         let dots = if self.pages().len() > 1 { 12.0 } else { 0.0 };
         let inner = match scene {
+            Scene::Idle if self.settings.on(Set::closed) => {
+                let hole = self.settings.get(Set::hole);
+                return (hole, hole, hole / 2.0);
+            }
             Scene::Idle => return (width, pill, pill / 2.0),
             Scene::Media(_) => return sides(pill + 8.0),
             Scene::Torch => return sides(52.0),

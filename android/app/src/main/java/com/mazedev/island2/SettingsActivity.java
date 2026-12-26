@@ -4,10 +4,8 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.NotificationManager;
 import android.content.Intent;
-import android.content.pm.ResolveInfo;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
-import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -23,15 +21,15 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /** Built from the engine's settings table with Android's own controls, so it works with TalkBack and large text. */
 public final class SettingsActivity extends Activity {
-    private static final int BACK = 0xFF0D0B09, INK = 0xFFECE8DF, DIM = 0xFFA39C90, LINE = 0xFF2A251F, ACCENT = 0xFFC772FE;
+    private static final int BACK = Ui.BACK, INK = Ui.INK, DIM = Ui.DIM, LINE = Ui.LINE, ACCENT = Ui.ACCENT;
 
     private LinearLayout list;
     private int permissionsAt;
+    private TextView appNames;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -56,12 +54,14 @@ public final class SettingsActivity extends Activity {
         super.onResume();
         // The switches there live in Android's settings, so they may have changed while away.
         fillPermissions();
+        List<String> names = new ArrayList<>();
+        for (String app : Apps.chosen(this)) names.add(Apps.label(this, app));
+        appNames.setText(names.isEmpty() ? getString(R.string.pick_apps_none) : String.join(", ", names));
         list.postDelayed(this::fillPermissions, 600);
     }
 
     private void build() {
-        TextView title = text(getString(R.string.app_name), 30, INK);
-        title.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
+        TextView title = Ui.title(this, getString(R.string.app_name));
         title.setPadding(dp(20), dp(44), dp(20), dp(8));
         list.addView(title);
 
@@ -81,7 +81,15 @@ public final class SettingsActivity extends Activity {
 
         String section = "";
         for (Prefs.Spec s : Prefs.specs()) {
-            if (!s.section.equals(section)) section(section = s.section);
+            if (!s.section.equals(section)) {
+                section(section = s.section);
+                if (s.key.equals("offset_x")) {
+                    list.addView(row(getString(R.string.fit), getString(R.string.fit_hint), null, v -> {
+                        if (Fit.toCamera(this, getWindowManager())) recreate();
+                        else Toast.makeText(this, R.string.fit_failed, Toast.LENGTH_LONG).show();
+                    }));
+                }
+            }
             switch (s.type) {
                 case "toggle": toggle(s); break;
                 case "slider": slider(s); break;
@@ -90,7 +98,9 @@ public final class SettingsActivity extends Activity {
         }
 
         section(getString(R.string.shortcuts));
-        list.addView(row(getString(R.string.pick_apps), getString(R.string.pick_apps_hint), null, v -> pickApps()));
+        View apps = row(getString(R.string.pick_apps), " ", null, v -> startActivity(new Intent(this, AppsActivity.class)));
+        appNames = (TextView) ((ViewGroup) ((ViewGroup) apps).getChildAt(0)).getChildAt(1);
+        list.addView(apps);
         list.addView(row(getString(R.string.reset), "", null, v -> {
             for (Prefs.Spec s : Prefs.specs()) Prefs.set(this, s, s.value);
             recreate();
@@ -191,37 +201,6 @@ public final class SettingsActivity extends Activity {
                 .show()));
     }
 
-    private void pickApps() {
-        List<ResolveInfo> all = Apps.installed(this);
-        List<String[]> named = new ArrayList<>();
-        for (ResolveInfo r : all) named.add(new String[]{r.loadLabel(getPackageManager()).toString(), r.activityInfo.packageName});
-        Collections.sort(named, (a, b) -> a[0].compareToIgnoreCase(b[0]));
-        List<String> chosen = Apps.chosen(this);
-        String[] labels = new String[named.size()];
-        boolean[] ticked = new boolean[named.size()];
-        for (int i = 0; i < labels.length; i++) {
-            labels[i] = named.get(i)[0];
-            ticked[i] = chosen.contains(named.get(i)[1]);
-        }
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.pick_apps)
-                .setMultiChoiceItems(labels, ticked, (d, i, on) -> {
-                    // Order of ticking is the order in the island.
-                    String app = named.get(i)[1];
-                    chosen.remove(app);
-                    if (on && chosen.size() >= Apps.MAX) {
-                        ticked[i] = false;
-                        ((AlertDialog) d).getListView().setItemChecked(i, false);
-                        Toast.makeText(this, getString(R.string.pick_apps_max, Apps.MAX), Toast.LENGTH_SHORT).show();
-                    } else if (on) {
-                        chosen.add(app);
-                    }
-                })
-                .setPositiveButton(android.R.string.ok, (d, w) -> Apps.choose(this, chosen))
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
-    }
-
     // ---- look ----
 
     private void section(String name) {
@@ -261,19 +240,14 @@ public final class SettingsActivity extends Activity {
     }
 
     private void clickable(View v, View.OnClickListener click) {
-        v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x30ECE8DF), null, new android.graphics.drawable.ColorDrawable(0xFFFFFFFF)));
-        v.setOnClickListener(click);
+        Ui.clickable(v, click);
     }
 
     private TextView text(String s, float size, int color) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(size);
-        t.setTextColor(color);
-        return t;
+        return Ui.text(this, s, size, color);
     }
 
     private int dp(float v) {
-        return Math.round(v * getResources().getDisplayMetrics().density);
+        return Ui.dp(this, v);
     }
 }

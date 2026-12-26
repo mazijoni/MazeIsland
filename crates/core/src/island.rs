@@ -433,7 +433,12 @@ impl Island {
         self.touch_timers();
         self.expire();
 
-        let (compact, second) = self.compact();
+        // "Always pinhole": what's going on only shows after a tap.
+        let (compact, second) = if self.settings.get(Set::closed) == 2.0 {
+            (Scene::Idle, None)
+        } else {
+            self.compact()
+        };
         let target = if let Some(key) = self.note {
             Scene::Note(key)
         } else if let Some(page) = self.open {
@@ -458,6 +463,10 @@ impl Island {
             wanted.clamp(margin, self.screen - margin)
         };
         self.y.target = self.settings.get(Set::offset_y);
+        if self.scene == Scene::Idle {
+            // A pinhole shares its centre with the pill it grows into.
+            self.y.target = (self.y.target + (self.pill() - h) / 2.0).max(0.0);
+        }
         self.w.target = w;
         self.h.target = h;
         self.radius.target = r;
@@ -635,9 +644,8 @@ impl Island {
         };
         [h[3], h[4], h[5], h[6]] = [f(touch.l), f(touch.t), f(touch.r), f(touch.b)];
         let calm = !self.scene.is_card() && self.h.value <= self.h.target + 0.1;
-        let (_, pill, _) = self.size(Scene::Idle);
         h[7] = f(if calm {
-            self.y.target + pill + 6.0
+            self.settings.get(Set::offset_y) + self.pill().max(self.h.target) + 14.0
         } else {
             TALL
         });
@@ -666,6 +674,9 @@ impl Island {
         if self.bubble.target > 0.0 {
             r.r += 6.0 + h;
         }
+        // A pinhole is smaller than a fingertip.
+        let extra = ((44.0 - r.w()) / 2.0).max(0.0);
+        (r.l, r.r) = (r.l - extra, r.r + extra);
         r.t = 0.0;
         Rect {
             l: r.l.max(0.0),

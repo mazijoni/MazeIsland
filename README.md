@@ -10,10 +10,11 @@ This branch shares no code with the Kotlin version on `main`.
 
 - **Music and video:** cover, colors from the cover, seek bar, swipe to skip, one page per player
 - **Live activities:** timers, stopwatches, calls with answer and decline, navigation, downloads. Two at once: the second gets a bubble
-- **Quick controls:** brightness, volume, flashlight (with dimming on Android 13+), Do Not Disturb, sound mode, rotation, ten app shortcuts
+- **Quick controls:** brightness, volume, flashlight (with dimming on Android 13+), Do Not Disturb, sound mode, rotation, and up to ten app shortcuts you pick and drag into order
 - **Messages:** read and reply in the island. Off by default, so Android's own pop-ups are used
 - **Alerts:** charging, low battery, sound mode, headphones
 - **Gestures:** tap or pull down to open, long press for the app, double tap for the flashlight (or something else)
+- Closed, it can be a pill or just a pinhole over the camera, and it lines itself up with the camera hole
 - Position, size, bounce and more in the app's settings
 
 It needs Android 11 or newer, and has no internet permission.

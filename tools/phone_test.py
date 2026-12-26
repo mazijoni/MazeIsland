@@ -227,7 +227,86 @@ def functions():
     check("no crashes", not crashes)
     for l in crashes[:5]:
         say("     " + l)
+    pick_apps()
+    pinhole()
     disable(NEW)
+
+
+def pick_apps():
+    sh(f"am start -S -n {NEW['package']}/.SettingsActivity")
+    time.sleep(4)
+    for _ in range(14):
+        if press_text("Choose apps"):
+            break
+        swipe(200, 750, 200, 350, 300)
+        time.sleep(1)
+    time.sleep(3)
+    shot("19-apps")
+    check("the app picker opens", press_text("Search apps"))
+    time.sleep(2)
+    sh("input text sett")
+    time.sleep(2)
+    shot("20-apps-search")
+    check("search finds an app", press_text("Settings"))
+    time.sleep(1)
+    sh("input keyevent BACK")  # the keyboard
+    time.sleep(1.5)
+    shot("21-apps-added")
+    # Drag the last one, fifth in the row, to the front.
+    sh("uiautomator dump /sdcard/ui.xml")
+    cells = [tuple(map(int, m)) for m in re.findall(r'content-desc="Remove [^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh("cat /sdcard/ui.xml"))]
+    check(f"it was added ({len(cells)} chosen)", len(cells) >= 2)
+    if len(cells) >= 2:
+        (a, b, c, d), (e, f, g, h) = cells[-1], cells[0]
+        sh(f"input draganddrop {(a + c) // 2} {(b + d) // 2} {(e + g) // 2} {(f + h) // 2} 1200")
+        time.sleep(2)
+        sh("uiautomator dump /sdcard/ui.xml")
+        first = re.search(r'content-desc="Remove ([^"]*)"', sh("cat /sdcard/ui.xml"))
+        check(f"dragging changes the order (first is now {first and first[1]})", bool(first) and first[1] == "Settings")
+    shot("22-apps-sorted")
+    sh("input keyevent HOME")
+    time.sleep(1.5)
+
+
+def pinhole():
+    """With Android's pretend camera hole: is the closed island a circle right on top of it?"""
+    sh("cmd overlay enable --user 0 com.android.internal.display.cutout.emulation.hole")
+    time.sleep(6)
+    path = re.search(r"DisplayCutout\{[^\n]*", sh("dumpsys window displays"))
+    say("     " + (path[0][:200] if path else "no cutout"))
+    sh(f"am start -S -n {NEW['package']}/.SettingsActivity")
+    time.sleep(4)
+    for _ in range(6):
+        if press_text("Line up with the camera"):
+            break
+        swipe(200, 700, 200, 450, 400)
+        time.sleep(1)
+    time.sleep(2)
+    for _ in range(6):
+        if press_text("Shape when closed"):
+            break
+        swipe(200, 700, 200, 450, 400)
+        time.sleep(1)
+    time.sleep(1.5)
+    check("the pinhole option is there", press_text("Pinhole"))
+    time.sleep(1.5)
+    shot("15-pinhole-settings")
+    sh("input keyevent HOME")
+    time.sleep(3)
+    shot("16-pinhole")
+    taken = touch_area() / density
+    check(f"the closed island is a pinhole ({taken:.0f} dp of touch area)", 40 < taken < 60)
+    tap(W / 2, 24)
+    time.sleep(2)
+    check("the pinhole opens on a tap", island_height() > 300)
+    shot("17-pinhole-open")
+    tap(W / 2, 800)
+    time.sleep(1.5)
+    fake("song", 4)
+    shot("18-pinhole-song")
+    fake("end")
+    sh("cmd overlay disable --user 0 com.android.internal.display.cutout.emulation.hole")
+    time.sleep(3)
 
 
 def compare():

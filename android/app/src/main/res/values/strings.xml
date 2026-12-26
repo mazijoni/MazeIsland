@@ -38,9 +38,22 @@
     <string name="demo_timer">Timer</string>
     <string name="demo_message">Are you on tonight? We finally got the airship to fly.</string>
 
+    <string name="fit">Line up with the camera</string>
+    <string name="fit_hint">Finds the camera hole and sets the sliders for you.</string>
+    <string name="fit_failed">This phone doesn\'t say where its camera is. Use the sliders.</string>
+
     <string name="shortcuts">App shortcuts</string>
     <string name="pick_apps">Choose apps</string>
-    <string name="pick_apps_hint">Shown under the quick controls.</string>
+    <string name="pick_apps_none">None chosen</string>
+    <string name="apps_help">Tap to remove. Hold and drag to change the order.</string>
+    <string name="apps_help_empty">Pick the apps to show under the quick controls.</string>
+    <string name="search_apps">Search apps</string>
+    <string name="loading">Finding your apps…</string>
+    <string name="no_apps_found">No app with that name</string>
+    <string name="remove_app">Remove %s</string>
+    <string name="move_earlier">Move earlier</string>
+    <string name="move_later">Move later</string>
+    <string name="app_chosen">%1$s, shortcut %2$d</string>
     <string name="pick_apps_max">%d apps at most</string>
     <string name="reset">Reset everything above</string>
 </resources>

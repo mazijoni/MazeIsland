@@ -44,6 +44,7 @@ public final class IslandService extends AccessibilityService implements IslandV
 
         Hub.island = this;
         sendScreen();
+        Fit.first(this, windows);
         Prefs.sendAll(this);
         phone = new Phone(this);
         phone.start();

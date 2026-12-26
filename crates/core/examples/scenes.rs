@@ -135,6 +135,11 @@ fn main() {
         return bench();
     }
     scene("idle", |r| r.run(500.));
+    scene("pinhole", |r| {
+        let closed = maze_core::settings::Set::closed as usize as f64;
+        r.ev(ev::SETTING, "", &[closed, 1.]);
+        r.run(800.)
+    });
     scene("music", |r| {
         r.song(true);
         r.run(700.)
