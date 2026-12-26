@@ -7,6 +7,7 @@ This branch shares no code with the Kotlin version on `main`.
 ![A timer and an incoming call](docs/live.jpg)
 ![Closed as a pinhole over a corner camera, and with a song](docs/pinhole.jpg)
 ![The low battery warning, and gray shortcuts](docs/battery.jpg)
+![The notes tab: a page, and saved websites](docs/notes.jpg)
 
 ## What it does
 
@@ -30,7 +31,7 @@ The Kotlin app was its released build 44, which is a debug build; part of the ga
 
 | | Rust | Kotlin |
 |---|---|---|
-| Download | 1.2 MB | 13.1 MB |
+| Download | 1.4 MB | 13.1 MB |
 | Memory, nothing showing | 14 MB | 60 MB |
 | Memory, song playing | 19 MB | 63 MB |
 | CPU, nothing showing | 0.03% of a core | 0.10% |
