@@ -333,6 +333,7 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
     public boolean onTouchEvent(MotionEvent e) {
         if (engine == 0) return false;
         int action = e.getActionMasked();
+        android.util.Log.i("MazeTouch", e.toString()); // TEMP
         // Android's numbers for down, up, move, cancel and outside are the engine's too.
         if (action > MotionEvent.ACTION_OUTSIDE) return true;
         Native.touch(engine, now(), action, e.getX() / density + originX, e.getY() / density);

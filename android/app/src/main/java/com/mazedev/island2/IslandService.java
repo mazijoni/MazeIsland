@@ -110,7 +110,10 @@ public final class IslandService extends AccessibilityService implements IslandV
             params.height = h;
             changed = true;
         }
-        int flags = typing ? params.flags & ~LayoutParams.FLAG_NOT_FOCUSABLE : params.flags | LayoutParams.FLAG_NOT_FOCUSABLE;
+        boolean hidden = right <= left || bottom <= top;
+        int flags = params.flags & ~(LayoutParams.FLAG_NOT_FOCUSABLE | LayoutParams.FLAG_NOT_TOUCHABLE);
+        if (!typing) flags |= LayoutParams.FLAG_NOT_FOCUSABLE;
+        if (hidden) flags |= LayoutParams.FLAG_NOT_TOUCHABLE;
         if (params.flags != flags) {
             params.flags = flags;
             changed = true;
@@ -128,15 +131,13 @@ public final class IslandService extends AccessibilityService implements IslandV
             }
         }
         if (changed) windows.updateViewLayout(view, params);
-        if (Build.VERSION.SDK_INT >= 33) {
+        if (Build.VERSION.SDK_INT >= 33 && !hidden) {
             int l = (int) (left * density), t = (int) (top * density), r = (int) (right * density), b = (int) (bottom * density);
             Rect old = region.getBounds();
             if (changed || old.left != l || old.top != t || old.right != r || old.bottom != b) {
                 AttachedSurfaceControl surface = view.getRootSurfaceControl();
                 if (surface != null) {
-                    // An empty region would mean "everything", so a hidden island keeps one pixel off screen.
-                    if (r <= l || b <= t) region.set(-1, -1, 0, 0);
-                    else region.set(l, t, r, b);
+                    region.set(l, t, r, b);
                     surface.setTouchableRegion(region);
                 }
             }
