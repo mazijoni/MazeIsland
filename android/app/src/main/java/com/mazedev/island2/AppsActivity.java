@@ -14,6 +14,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction;
 import android.view.inputmethod.EditorInfo;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
@@ -228,8 +230,21 @@ public final class AppsActivity extends Activity {
             return true;
         });
         // Dragging isn't possible with TalkBack, so its menu can move them too.
-        if (i > 0) v.addAccessibilityAction(getString(R.string.move_earlier), (w, a) -> { move(i, i - 1); return true; });
-        if (i < chosen.size() - 1) v.addAccessibilityAction(getString(R.string.move_later), (w, a) -> { move(i, i + 1); return true; });
+        v.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override
+            public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                if (i > 0) info.addAction(new AccessibilityAction(R.id.move_earlier, getString(R.string.move_earlier)));
+                if (i < chosen.size() - 1) info.addAction(new AccessibilityAction(R.id.move_later, getString(R.string.move_later)));
+            }
+
+            @Override
+            public boolean performAccessibilityAction(View host, int action, Bundle args) {
+                if (action != R.id.move_earlier && action != R.id.move_later) return super.performAccessibilityAction(host, action, args);
+                move(i, action == R.id.move_earlier ? i - 1 : i + 1);
+                return true;
+            }
+        });
         return v;
     }
 
