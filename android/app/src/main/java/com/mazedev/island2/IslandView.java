@@ -1,0 +1,411 @@
+package com.mazedev.island2;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
+import android.graphics.Canvas;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.Typeface;
+import android.os.SystemClock;
+import android.text.InputType;
+import android.text.StaticLayout;
+import android.text.TextPaint;
+import android.text.TextUtils;
+import android.util.SparseArray;
+import android.view.Choreographer;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+
+/**
+ * Replays the engine's display list. There are no layout or animation decisions here: it asks for a frame, draws it, and
+ * sleeps for as long as the engine says. List format: crates/core/src/list.rs.
+ */
+final class IslandView extends FrameLayout implements Choreographer.FrameCallback {
+    interface Host {
+        /** All in dp. {@code height} is how tall the window has to be right now. */
+        void place(float height, float left, float top, float right, float bottom, boolean typing);
+
+        void act(int code, int key, float value);
+    }
+
+    private static final int SLOTS = 128;
+
+    /** Text as the engine numbered it, with its measured form kept until the text or size changes. */
+    private static final class Slot {
+        String text = "";
+        String cut;
+        StaticLayout block;
+        float max, size;
+        int weight;
+    }
+
+    private static final class Picture {
+        final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        final BitmapShader shader;
+        final int width, height;
+
+        Picture(Bitmap b) {
+            shader = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            paint.setShader(shader);
+            width = b.getWidth();
+            height = b.getHeight();
+        }
+    }
+
+    private final Host host;
+    private final float density;
+    private long engine = Native.create();
+    private int[] words = new int[4096];
+    private boolean queued;
+
+    private final Slot[] slots = new Slot[SLOTS];
+    private final SparseArray<Path> icons = new SparseArray<>();
+    private final SparseArray<Picture> pictures = new SparseArray<>();
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint type = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+    private final Typeface[] faces = new Typeface[10];
+    private final Path path = new Path();
+    private final RectF rect = new RectF();
+    private final Matrix matrix = new Matrix();
+    private final Paint.FontMetrics metrics = new Paint.FontMetrics();
+
+    private EditText reply;
+    /** Left edge of the window on the screen, in dp. */
+    float originX;
+
+    IslandView(Context context, Host host) {
+        super(context);
+        this.host = host;
+        density = getResources().getDisplayMetrics().density;
+        setWillNotDraw(false);
+        stroke.setStyle(Paint.Style.STROKE);
+        stroke.setStrokeCap(Paint.Cap.ROUND);
+        // Digits of equal width, so clocks don't wobble.
+        type.setFontFeatureSettings("tnum");
+        for (int i = 0; i < SLOTS; i++) slots[i] = new Slot();
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+    }
+
+    private static double now() {
+        // Keeps counting in deep sleep, which timers need.
+        return SystemClock.elapsedRealtimeNanos() / 1e6;
+    }
+
+    void event(int kind, String text, double... nums) {
+        if (engine == 0) return;
+        Native.event(engine, now(), kind, text, nums);
+        schedule();
+    }
+
+    void picture(int id, Bitmap bitmap) {
+        if (bitmap == null) pictures.remove(id);
+        else pictures.put(id, new Picture(bitmap));
+        invalidate();
+    }
+
+    void release() {
+        Choreographer.getInstance().removeFrameCallback(this);
+        removeCallbacks(wake);
+        if (engine != 0) Native.destroy(engine);
+        engine = 0;
+    }
+
+    // ---- frame loop ----
+
+    private final Runnable wake = this::schedule;
+
+    private void schedule() {
+        removeCallbacks(wake);
+        if (!queued) {
+            queued = true;
+            Choreographer.getInstance().postFrameCallback(this);
+        }
+    }
+
+    @Override
+    public void doFrame(long frameTime) {
+        queued = false;
+        if (engine == 0) return;
+        int size = Native.frame(engine, now(), words);
+        if (size < 0) {
+            words = new int[-size * 2];
+            Native.read(engine, words);
+        }
+        int next = words[2];
+        prepare();
+        if (engine == 0) return;
+        host.place(at(7), at(3), at(4), at(5), at(6), (words[12] & 1) != 0);
+        placeReply();
+        if ((words[12] & 4) != 0) invalidate();
+        if (next == 0) schedule();
+        else if (next > 0 && !queued) postDelayed(wake, next);
+    }
+
+    private float at(int i) {
+        return Float.intBitsToFloat(words[i]);
+    }
+
+    /** The one-time part of the list: new strings, new icons, things to do. */
+    private void prepare() {
+        final int end = words[0];
+        for (int i = 16; i < end; ) {
+            switch (words[i]) {
+                case 20: {
+                    int length = words[i + 2];
+                    char[] chars = new char[length];
+                    for (int c = 0; c < length; c++) chars[c] = (char) words[i + 3 + c];
+                    Slot s = slots[words[i + 1]];
+                    s.text = new String(chars);
+                    s.cut = null;
+                    s.block = null;
+                    i += 3 + length;
+                    break;
+                }
+                case 21: {
+                    int length = words[i + 2];
+                    icons.put(words[i + 1], readPath(i + 3, i + 3 + length));
+                    i += 3 + length;
+                    break;
+                }
+                default:
+                    host.act(words[i + 1], words[i + 2], at(i + 3));
+                    i += 4;
+            }
+        }
+    }
+
+    private Path readPath(int i, int end) {
+        Path p = new Path();
+        while (i < end) {
+            switch (words[i++]) {
+                case 0: p.moveTo(at(i), at(i + 1)); i += 2; break;
+                case 1: p.lineTo(at(i), at(i + 1)); i += 2; break;
+                case 2: p.quadTo(at(i), at(i + 1), at(i + 2), at(i + 3)); i += 4; break;
+                case 3: p.cubicTo(at(i), at(i + 1), at(i + 2), at(i + 3), at(i + 4), at(i + 5)); i += 6; break;
+                default: p.close();
+            }
+        }
+        return p;
+    }
+
+    @Override
+    protected void onDraw(Canvas c) {
+        c.save();
+        c.scale(density, density);
+        c.translate(-originX, 0);
+        final int end = words[1];
+        for (int i = words[0]; i < end; ) {
+            switch (words[i]) {
+                case 1:
+                    c.save();
+                    i += 1;
+                    break;
+                case 2:
+                    c.restore();
+                    i += 1;
+                    break;
+                case 3:
+                    path.rewind();
+                    rect.set(at(i + 1), at(i + 2), at(i + 3), at(i + 4));
+                    path.addRoundRect(rect, at(i + 5), at(i + 5), Path.Direction.CW);
+                    c.clipPath(path);
+                    i += 6;
+                    break;
+                case 4:
+                    c.translate(at(i + 1), at(i + 2));
+                    c.scale(at(i + 3), at(i + 3), at(i + 4), at(i + 5));
+                    i += 6;
+                    break;
+                case 5:
+                    fill.setColor(words[i + 6]);
+                    c.drawRoundRect(at(i + 1), at(i + 2), at(i + 3), at(i + 4), at(i + 5), at(i + 5), fill);
+                    i += 7;
+                    break;
+                case 6:
+                    image(c, i);
+                    i += 8;
+                    break;
+                case 7: {
+                    Path icon = icons.get(words[i + 1]);
+                    if (icon != null) {
+                        fill.setColor(words[i + 5]);
+                        c.save();
+                        c.translate(at(i + 2), at(i + 3));
+                        c.scale(at(i + 4), at(i + 4));
+                        c.drawPath(icon, fill);
+                        c.restore();
+                    }
+                    i += 6;
+                    break;
+                }
+                case 8:
+                    text(c, i);
+                    i += 9;
+                    break;
+                case 9:
+                    block(c, i);
+                    i += 8;
+                    break;
+                case 10:
+                    stroke.setStrokeWidth(at(i + 7));
+                    stroke.setColor(words[i + 8]);
+                    c.drawArc(at(i + 1), at(i + 2), at(i + 3), at(i + 4), at(i + 5), at(i + 6), false, stroke);
+                    i += 9;
+                    break;
+                default:
+                    i = end;
+            }
+        }
+        c.restore();
+    }
+
+    private void image(Canvas c, int i) {
+        Picture p = pictures.get(words[i + 1]);
+        if (p == null) return;
+        float l = at(i + 2), t = at(i + 3), r = at(i + 4), b = at(i + 5);
+        float scale = Math.max((r - l) / p.width, (b - t) / p.height);
+        matrix.setScale(scale, scale);
+        matrix.postTranslate((l + r - p.width * scale) / 2, (t + b - p.height * scale) / 2);
+        p.shader.setLocalMatrix(matrix);
+        p.paint.setAlpha(Math.round(at(i + 7) * 255));
+        c.drawRoundRect(l, t, r, b, at(i + 6), at(i + 6), p.paint);
+    }
+
+    private void style(float size, int weight, int color) {
+        int w = Math.min(9, Math.max(1, weight / 100));
+        if (faces[w] == null) faces[w] = Typeface.create(Typeface.DEFAULT, w * 100, false);
+        type.setTypeface(faces[w]);
+        type.setTextSize(size);
+        type.setColor(color);
+    }
+
+    private void text(Canvas c, int i) {
+        Slot s = slots[words[i + 1]];
+        float x = at(i + 2), y = at(i + 3), max = at(i + 4), size = at(i + 5);
+        int weight = words[i + 6], align = words[i + 7];
+        style(size, weight, words[i + 8]);
+        if (s.cut == null || s.max != max || s.size != size || s.weight != weight) {
+            s.cut = TextUtils.ellipsize(s.text, type, max, TextUtils.TruncateAt.END).toString();
+            s.max = max;
+            s.size = size;
+            s.weight = weight;
+        }
+        type.setTextAlign(align == 0 ? Paint.Align.LEFT : align == 1 ? Paint.Align.CENTER : Paint.Align.RIGHT);
+        type.getFontMetrics(metrics);
+        c.drawText(s.cut, x, y - (metrics.ascent + metrics.descent) / 2, type);
+    }
+
+    private void block(Canvas c, int i) {
+        Slot s = slots[words[i + 1]];
+        float x = at(i + 2), y = at(i + 3), width = at(i + 4), size = at(i + 6);
+        style(size, 400, words[i + 7]);
+        type.setTextAlign(Paint.Align.LEFT);
+        // Laid out in pixels: StaticLayout rounds line heights to whole units, which is too coarse in dp.
+        type.setTextSize(size * density);
+        int pixels = Math.max(1, (int) (width * density));
+        if (s.block == null || s.block.getWidth() != pixels) {
+            s.block = StaticLayout.Builder.obtain(s.text, 0, s.text.length(), new TextPaint(type), pixels)
+                    .setMaxLines(words[i + 5])
+                    .setEllipsize(TextUtils.TruncateAt.END)
+                    .setIncludePad(false)
+                    .build();
+        }
+        s.block.getPaint().setColor(words[i + 7]);
+        c.save();
+        c.translate(x, y);
+        c.scale(1 / density, 1 / density);
+        s.block.draw(c);
+        c.restore();
+    }
+
+    // ---- touch ----
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        if (engine == 0) return false;
+        int action = e.getActionMasked();
+        // Android's numbers for down, up, move, cancel and outside are the engine's too.
+        if (action > MotionEvent.ACTION_OUTSIDE) return true;
+        Native.touch(engine, now(), action, e.getX() / density + originX, e.getY() / density);
+        schedule();
+        return true;
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+            if (e.getAction() == KeyEvent.ACTION_UP) event(Native.CLOSE, "");
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
+    // ---- reply field ----
+
+    private void placeReply() {
+        boolean show = (words[12] & 1) != 0;
+        if (!show) {
+            if (reply != null && reply.getVisibility() == VISIBLE) {
+                getContext().getSystemService(InputMethodManager.class).hideSoftInputFromWindow(getWindowToken(), 0);
+                reply.setVisibility(GONE);
+                reply.setText("");
+            }
+            return;
+        }
+        if (reply == null) reply = makeReply();
+        LayoutParams p = (LayoutParams) reply.getLayoutParams();
+        int left = Math.round((at(8) - originX) * density), top = Math.round(at(9) * density);
+        int width = Math.round((at(10) - at(8)) * density), height = Math.round((at(11) - at(9)) * density);
+        if (p.leftMargin != left || p.topMargin != top || p.width != width || p.height != height) {
+            p.leftMargin = left;
+            p.topMargin = top;
+            p.width = width;
+            p.height = height;
+            reply.setLayoutParams(p);
+        }
+        if (reply.getVisibility() != VISIBLE) {
+            reply.setVisibility(VISIBLE);
+            reply.requestFocus();
+            // The window only just became focusable; the keyboard needs a moment to accept it.
+            postDelayed(() -> {
+                if (reply.getVisibility() == VISIBLE) {
+                    getContext().getSystemService(InputMethodManager.class).showSoftInput(reply, 0);
+                }
+            }, 120);
+        }
+    }
+
+    private EditText makeReply() {
+        EditText e = new EditText(getContext());
+        e.setBackground(null);
+        e.setPadding(0, 0, 0, 0);
+        e.setTextColor(0xFFFFFFFF);
+        e.setHintTextColor(0x80FFFFFF);
+        e.setHint(R.string.reply_hint);
+        e.setTextSize(15);
+        e.setSingleLine(true);
+        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
+        e.setImeOptions(EditorInfo.IME_ACTION_SEND);
+        e.setOnEditorActionListener((v, id, key) -> {
+            host.act(Native.DO_NOTE_SEND, words[13], 0);
+            event(Native.CLOSE, "");
+            return true;
+        });
+        e.setVisibility(GONE);
+        addView(e, new LayoutParams(1, 1));
+        return e;
+    }
+
+    String takeReply() {
+        return reply == null ? "" : reply.getText().toString().trim();
+    }
+}

@@ -1,0 +1,503 @@
+use maze_core::Island;
+use maze_core::model::{act, ev, state};
+use maze_core::settings::{SPECS, Set};
+use maze_core::touch::{CANCEL, DOWN, MOVE, OUTSIDE, UP};
+
+/// Runs an island on a fake clock and reads its output the way the Android view does.
+struct Phone {
+    island: Island,
+    now: f64,
+    actions: Vec<(i32, i32, f32)>,
+    out: Vec<i32>,
+    frames: u32,
+}
+
+impl Phone {
+    fn new() -> Self {
+        let mut p = Phone {
+            island: Island::new(),
+            now: 1000.0,
+            actions: vec![],
+            out: vec![],
+            frames: 0,
+        };
+        p.event(ev::SCREEN, "", &[411.0]);
+        p.run(100.0);
+        p
+    }
+    fn event(&mut self, kind: i32, text: &str, nums: &[f64]) {
+        self.island.event(self.now, kind, text, nums);
+        self.frame();
+    }
+    fn set(&mut self, id: Set, v: f64) {
+        self.event(ev::SETTING, "", &[id as usize as f64, v]);
+    }
+    fn state(&mut self, which: usize, v: f64) {
+        self.event(ev::STATE, "", &[which as f64, v]);
+    }
+    fn frame(&mut self) -> i32 {
+        self.out = self.island.frame(self.now).to_vec();
+        self.frames += 1;
+        check(&self.out, &mut self.actions);
+        self.out[2]
+    }
+    /// Sleeps exactly as long as the island asks, like the real view.
+    fn run(&mut self, ms: f64) {
+        let end = self.now + ms;
+        while self.now < end {
+            let wake = self.frame();
+            if wake < 0 {
+                self.now = end;
+            } else {
+                self.now = (self.now + if wake == 0 { 8.33 } else { wake as f64 }).min(end);
+            }
+        }
+        self.frame();
+    }
+    fn area(&self) -> [f32; 4] {
+        [3, 4, 5, 6].map(|i| f32::from_bits(self.out[i] as u32))
+    }
+    fn height(&self) -> f32 {
+        self.area()[3]
+    }
+    fn open(&self) -> bool {
+        self.out[12] & 2 != 0
+    }
+    fn tap(&mut self, x: f32, y: f32) {
+        self.island.touch(self.now, DOWN, x, y);
+        self.run(40.0);
+        self.island.touch(self.now, UP, x, y);
+        self.run(20.0);
+    }
+    fn swipe(&mut self, from: (f32, f32), to: (f32, f32)) {
+        self.island.touch(self.now, DOWN, from.0, from.1);
+        for i in 1..=8 {
+            self.run(12.0);
+            let t = i as f32 / 8.0;
+            self.island.touch(
+                self.now,
+                MOVE,
+                from.0 + (to.0 - from.0) * t,
+                from.1 + (to.1 - from.1) * t,
+            );
+        }
+        self.island.touch(self.now, UP, to.0, to.1);
+        self.run(20.0);
+    }
+    fn song(&mut self, key: i32, playing: bool) {
+        self.event(
+            ev::MEDIA,
+            "Night Drive\u{1f}Neon Harbor",
+            &[
+                key as f64,
+                1.0,
+                2.0,
+                3.0,
+                0xFFC772FEu32 as f64,
+                playing as u8 as f64,
+                60_000.0,
+                1.0,
+                200_000.0,
+                1.0,
+            ],
+        );
+    }
+    fn did(&mut self, code: i32) -> Option<(i32, f32)> {
+        let found = self
+            .actions
+            .iter()
+            .find(|a| a.0 == code)
+            .map(|a| (a.1, a.2));
+        self.actions.clear();
+        found
+    }
+}
+
+/// Walks the list; panics on anything the Java side couldn't replay.
+fn check(out: &[i32], actions: &mut Vec<(i32, i32, f32)>) {
+    let (prep, end) = (out[0] as usize, out[1] as usize);
+    assert_eq!(end, out.len());
+    let mut i = 16;
+    let mut depth = 0;
+    while i < end {
+        if i == prep {
+            assert_eq!(depth, 0);
+        }
+        let floats = |a: usize, b: usize| {
+            for &w in &out[i + a..i + b] {
+                assert!(f32::from_bits(w as u32).is_finite());
+            }
+        };
+        i += match out[i] {
+            1 => {
+                depth += 1;
+                1
+            }
+            2 => {
+                depth -= 1;
+                assert!(depth >= 0);
+                1
+            }
+            3 => {
+                floats(1, 6);
+                6
+            }
+            4 => {
+                floats(1, 6);
+                6
+            }
+            5 => {
+                floats(1, 6);
+                7
+            }
+            6 => {
+                floats(2, 8);
+                8
+            }
+            7 => {
+                floats(2, 5);
+                6
+            }
+            8 => {
+                floats(2, 6);
+                assert!((0..128).contains(&out[i + 1]));
+                9
+            }
+            9 => {
+                floats(2, 5);
+                8
+            }
+            10 => {
+                floats(1, 8);
+                9
+            }
+            20 | 21 => {
+                assert!(i < prep);
+                3 + out[i + 2] as usize
+            }
+            22 => {
+                assert!(i < prep);
+                actions.push((out[i + 1], out[i + 2], f32::from_bits(out[i + 3] as u32)));
+                4
+            }
+            other => panic!("unknown op {other} at {i}"),
+        };
+    }
+    assert_eq!(depth, 0);
+}
+
+const MID: f32 = 205.5;
+const PILL_Y: f32 = 24.0;
+
+#[test]
+fn an_idle_island_never_wakes_up() {
+    let mut p = Phone::new();
+    p.run(2000.0);
+    let before = p.frames;
+    p.run(3_600_000.0);
+    assert!(
+        p.frames - before <= 2,
+        "drew {} frames in an idle hour",
+        p.frames - before
+    );
+    assert_eq!(p.out[2], -1);
+}
+
+#[test]
+fn screen_off_stops_everything() {
+    let mut p = Phone::new();
+    p.song(1, true);
+    p.run(500.0);
+    p.state(state::SCREEN_ON, 0.0);
+    assert_eq!(p.frame(), -1);
+}
+
+#[test]
+fn music_costs_at_most_sixteen_frames_a_second() {
+    let mut p = Phone::new();
+    p.song(1, true);
+    p.run(2000.0);
+    let before = p.frames;
+    p.run(10_000.0);
+    assert!(p.frames - before <= 165);
+    p.set(Set::equalizer, 0.0);
+    p.run(1000.0);
+    let before = p.frames;
+    p.run(10_000.0);
+    assert!(p.frames - before <= 2);
+}
+
+#[test]
+fn a_timer_draws_once_a_second() {
+    let mut p = Phone::new();
+    p.event(
+        ev::ACTIVITY,
+        "Timer",
+        &[5.0, 0.0, 0.0, 0.0, 300_000.0, 1.0, -1.0],
+    );
+    p.run(2000.0);
+    let before = p.frames;
+    p.run(10_000.0);
+    let drawn = p.frames - before;
+    assert!((10..=22).contains(&drawn), "{drawn} frames");
+}
+
+#[test]
+fn tap_opens_and_outside_closes() {
+    let mut p = Phone::new();
+    let closed = p.height();
+    p.tap(MID, PILL_Y);
+    assert!(!p.open(), "waits for a second tap first");
+    p.run(400.0);
+    assert!(p.open() && p.height() > closed + 80.0);
+    p.island.touch(p.now, OUTSIDE, 0.0, 0.0);
+    p.run(600.0);
+    assert!(!p.open() && p.height() == closed);
+}
+
+#[test]
+fn tap_opens_at_once_without_a_double_tap_action() {
+    let mut p = Phone::new();
+    p.set(Set::double_tap, 0.0);
+    p.tap(MID, PILL_Y);
+    assert!(p.open());
+}
+
+#[test]
+fn double_tap_toggles_the_torch() {
+    let mut p = Phone::new();
+    p.tap(MID, PILL_Y);
+    p.tap(MID, PILL_Y);
+    assert_eq!(p.did(act::TORCH), Some((0, 1.0)));
+    p.run(600.0);
+    assert!(!p.open());
+}
+
+#[test]
+fn swipes_skip_songs() {
+    let mut p = Phone::new();
+    p.song(7, true);
+    p.run(600.0);
+    p.swipe((MID + 30.0, PILL_Y), (MID - 40.0, PILL_Y));
+    assert_eq!(p.did(act::MEDIA_NEXT), Some((7, 0.0)));
+    p.swipe((MID - 30.0, PILL_Y), (MID + 40.0, PILL_Y));
+    assert_eq!(p.did(act::MEDIA_PREV), Some((7, 0.0)));
+    p.set(Set::swipe_skip, 0.0);
+    p.swipe((MID + 30.0, PILL_Y), (MID - 40.0, PILL_Y));
+    assert_eq!(p.did(act::MEDIA_NEXT), None);
+}
+
+#[test]
+fn player_buttons_and_seeking() {
+    let mut p = Phone::new();
+    p.song(7, true);
+    p.event(ev::OPEN, "", &[]);
+    p.run(700.0);
+    let controls_y = 8.0 + 32.0 + 10.0 + 130.0;
+    p.tap(MID, controls_y);
+    assert_eq!(p.did(act::MEDIA_TOGGLE), Some((7, 0.0)));
+    p.tap(MID + 76.0, controls_y);
+    assert_eq!(p.did(act::MEDIA_NEXT), Some((7, 0.0)));
+    let bar_y = 8.0 + 32.0 + 10.0 + 80.0;
+    p.swipe((60.0, bar_y), (MID, bar_y));
+    let (key, to) = p.did(act::MEDIA_SEEK).unwrap();
+    assert_eq!(key, 7);
+    assert!((to - 100_000.0).abs() < 1000.0, "seeked to {to}");
+}
+
+#[test]
+fn closes_by_itself_but_not_under_a_finger() {
+    let mut p = Phone::new();
+    p.event(ev::OPEN, "", &[]);
+    p.run(7000.0);
+    assert!(p.open());
+    p.island.touch(p.now, DOWN, 40.0, 60.0);
+    p.run(400.0);
+    p.island.touch(p.now, MOVE, 40.0, 62.0);
+    p.run(12_000.0);
+    assert!(p.open() || p.did(act::HAPTIC).is_some());
+    p.island.touch(p.now, CANCEL, 0.0, 0.0);
+    p.run(9000.0);
+    assert!(!p.open());
+}
+
+#[test]
+fn a_ringing_phone_opens_and_answering_closes() {
+    let mut p = Phone::new();
+    let call = |p: &mut Phone, kind: f64| {
+        p.event(
+            ev::ACTIVITY,
+            "Alex\u{1f}Mobile\u{1f}Decline\u{1f}Answer",
+            &[3.0, kind, 0.0, 0.0, 0.0, 1.0, -1.0],
+        );
+    };
+    call(&mut p, 3.0);
+    p.run(20_000.0);
+    assert!(p.open(), "a ringing call must stay open");
+    let y = p.height() - 40.0;
+    p.tap(300.0, y);
+    assert_eq!(p.did(act::ACTIVITY_ACTION), Some((3, 1.0)));
+    call(&mut p, 2.0);
+    p.run(600.0);
+    assert!(!p.open());
+}
+
+#[test]
+fn notifications_show_reply_and_go_away() {
+    let mut p = Phone::new();
+    p.event(ev::NOTE, "Sam\u{1f}Hi", &[8.0, 0.0, 0.0, 1.0]);
+    assert!(!p.open(), "off by default, Android's own pop-ups are used");
+    p.set(Set::notes, 1.0);
+    let note = |p: &mut Phone, key: f64| {
+        p.event(
+            ev::NOTE,
+            "Sam\u{1f}Are you on tonight?\u{1f}Mark read",
+            &[key, 0.0, 0.0, 1.0],
+        )
+    };
+    note(&mut p, 9.0);
+    p.run(700.0);
+    assert!(p.open());
+    let y = p.height() - 40.0;
+    p.tap(90.0, y);
+    p.run(600.0);
+    assert_eq!(p.out[12] & 1, 1, "reply box is up");
+    p.run(30_000.0);
+    assert!(p.open(), "never closes while typing");
+    let y = p.height() - 40.0;
+    p.tap(361.0, y);
+    assert_eq!(p.did(act::NOTE_SEND), Some((9, 0.0)));
+    assert_eq!(p.out[12] & 1, 0);
+
+    note(&mut p, 10.0);
+    p.run(700.0);
+    p.swipe((MID, 70.0), (MID + 120.0, 72.0));
+    assert_eq!(p.did(act::NOTE_DISMISS), Some((10, 0.0)));
+
+    note(&mut p, 11.0);
+    p.run(6500.0);
+    assert!(!p.open(), "peeks, then leaves");
+}
+
+#[test]
+fn sliders_follow_the_finger() {
+    let mut p = Phone::new();
+    p.state(state::BRIGHTNESS, 0.5);
+    p.event(ev::OPEN, "", &[]);
+    p.run(700.0);
+    p.swipe((60.0, 72.0), (101.0, 72.0));
+    let last = p
+        .actions
+        .iter()
+        .rev()
+        .find(|a| a.0 == act::BRIGHTNESS)
+        .unwrap()
+        .2;
+    assert!((0.65..0.8).contains(&last), "{last}");
+}
+
+#[test]
+fn two_things_at_once_get_a_bubble() {
+    let mut p = Phone::new();
+    p.song(1, true);
+    p.run(800.0);
+    let one = p.area()[2] - p.area()[0];
+    p.event(
+        ev::ACTIVITY,
+        "Timer",
+        &[5.0, 0.0, 0.0, 0.0, 300_000.0, 1.0, -1.0],
+    );
+    p.run(800.0);
+    assert!(p.area()[2] - p.area()[0] > one + 20.0);
+    let x = p.area()[2] - 14.0;
+    p.tap(x, PILL_Y);
+    assert!(p.open());
+    p.run(700.0);
+    p.tap(MID, 8.0 + 32.0 + 10.0 + 130.0);
+    assert_eq!(
+        p.did(act::MEDIA_TOGGLE),
+        Some((1, 0.0)),
+        "the bubble was the song"
+    );
+}
+
+#[test]
+fn repeated_content_is_not_redrawn_and_strings_are_sent_once() {
+    let mut p = Phone::new();
+    p.song(1, false);
+    p.event(ev::OPEN, "", &[]);
+    p.run(1000.0);
+    p.frame();
+    assert_eq!(p.out[12] & 4, 0, "nothing changed");
+    assert_eq!(p.out[0], 16, "no strings or icons sent again");
+}
+
+#[test]
+fn stays_on_screen_wherever_the_camera_is() {
+    let mut p = Phone::new();
+    for offset in [-180.0, -90.0, 0.0, 90.0, 180.0] {
+        p.set(Set::offset_x, offset);
+        for open in [ev::OPEN, ev::CLOSE] {
+            p.event(open, "", &[]);
+            p.run(800.0);
+            let [l, _, r, _] = p.area();
+            assert!(l >= 0.0 && r <= 411.0 && r - l > 40.0);
+        }
+    }
+}
+
+/// Thirty thousand random events and touches, including nonsense values.
+#[test]
+fn survives_random_input() {
+    let mut seed = 0x9E37_79B9_7F4A_7C15u64;
+    let mut rnd = move |n: u64| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed % n
+    };
+    let words = [
+        "",
+        "Timer",
+        "\u{1f}\u{1f}\u{1f}\u{1f}",
+        "Ærlig talt 😀\u{1f}日本語\nto linjer\u{1f}Svar\u{1f}OK",
+        "a\u{1f}b\u{1f}c\u{1f}d\u{1f}e\u{1f}f",
+    ];
+    let odd = [f64::NAN, f64::INFINITY, -1.0, 1e300, -1e300];
+    let mut p = Phone::new();
+    for _ in 0..30_000 {
+        match rnd(4) {
+            0 | 1 => {
+                let kind = rnd(16) as i32;
+                let nums: Vec<f64> = (0..rnd(12))
+                    .map(|i| match rnd(12) {
+                        0 => odd[rnd(5) as usize],
+                        _ if i == 0 => rnd(8) as f64,
+                        _ => rnd(100_000) as f64 / [1.0, 100.0, 100_000.0][rnd(3) as usize],
+                    })
+                    .collect();
+                if kind != ev::SETTING || rnd(10) == 0 {
+                    p.event(kind, words[rnd(5) as usize], &nums);
+                }
+            }
+            2 => {
+                let (x, y) = (rnd(420) as f32, rnd(300) as f32);
+                p.island.touch(p.now, rnd(6) as i32, x, y);
+            }
+            _ => p.run(rnd(300) as f64),
+        }
+        if rnd(50) == 0 {
+            p.state(state::SCREEN_ON, 1.0);
+        }
+    }
+}
+
+#[test]
+fn settings_table_is_sound() {
+    let schema = maze_core::settings::schema();
+    assert_eq!(schema.lines().count(), SPECS.len());
+    let mut keys: Vec<_> = SPECS.iter().map(|s| s.key).collect();
+    keys.sort();
+    keys.dedup();
+    assert_eq!(keys.len(), SPECS.len());
+}

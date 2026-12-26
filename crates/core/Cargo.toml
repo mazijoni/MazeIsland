@@ -1,0 +1,8 @@
+[package]
+name = "maze-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Maze Island engine: state, layout, animation and gestures. No Android code."
+
+[dependencies]

@@ -1,0 +1,684 @@
+//! State, events and the frame loop. Drawing is in `draw.rs`, gestures in `touch.rs`.
+
+use crate::anim::{Spring, Tune};
+use crate::list::{HEADER, List, Rect};
+use crate::model::*;
+use crate::settings::{Set, Settings};
+use crate::touch::{Hit, Touch};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Page {
+    Media(i32),
+    Activity(i32),
+    Controls,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Scene {
+    Idle,
+    Media(i32),
+    Activity(i32),
+    Torch,
+    Alert,
+    Note(i32),
+    Open(Page),
+}
+
+impl Scene {
+    pub fn is_card(self) -> bool {
+        matches!(self, Scene::Note(_) | Scene::Open(_))
+    }
+}
+
+const ALERT_MS: f64 = 2600.0;
+const NOTE_MS: f64 = 5500.0;
+/// A paused song stays in the pill this long.
+const PAUSED_MS: f64 = 60_000.0;
+/// Window height while anything bigger than the pill is on screen.
+const TALL: f32 = 460.0;
+const NEVER: f64 = f64::INFINITY;
+
+pub struct Island {
+    pub settings: Settings,
+    pub(crate) state: [f32; state::COUNT],
+    pub(crate) clock: String,
+    pub(crate) screen: f32,
+    pub(crate) media: Vec<Media>,
+    pub(crate) activities: Vec<Activity>,
+    pub(crate) notes: Vec<Note>,
+    pub(crate) alert: Option<Alert>,
+    pub(crate) apps: Vec<i32>,
+
+    pub(crate) open: Option<Page>,
+    /// Opened by an incoming call rather than by a tap.
+    pub(crate) auto_opened: bool,
+    pub(crate) note: Option<i32>,
+    pub(crate) replying: bool,
+    pub(crate) touched_at: f64,
+
+    pub(crate) scene: Scene,
+    pub(crate) previous: Scene,
+    pub(crate) fade: f32,
+    pub(crate) slide: f32,
+
+    pub(crate) x: Spring,
+    pub(crate) y: Spring,
+    pub(crate) w: Spring,
+    pub(crate) h: Spring,
+    pub(crate) radius: Spring,
+    pub(crate) bubble: Spring,
+    pub(crate) press: Spring,
+    pub(crate) nudge: Spring,
+    pub(crate) shown: Spring,
+    placed: bool,
+
+    pub(crate) touch: Touch,
+    pub(crate) hits: Vec<(Rect, Hit)>,
+    pub(crate) reply_box: Option<Rect>,
+    pub(crate) bubble_scene: Option<Scene>,
+
+    pub(crate) list: List,
+    pub(crate) now: f64,
+    frame_at: f64,
+    animating: bool,
+    pub(crate) pending: Vec<(i32, i32, f32)>,
+    out: Vec<i32>,
+    last_draw: Vec<i32>,
+}
+
+impl Default for Island {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Island {
+    pub fn new() -> Self {
+        let mut state = [0.0; state::COUNT];
+        state[state::SCREEN_ON] = 1.0;
+        state[state::RINGER] = 2.0;
+        let rest = Spring::at(0.0);
+        Island {
+            settings: Settings::default(),
+            state,
+            clock: String::new(),
+            screen: 400.0,
+            media: Vec::new(),
+            activities: Vec::new(),
+            notes: Vec::new(),
+            alert: None,
+            apps: Vec::new(),
+            open: None,
+            auto_opened: false,
+            note: None,
+            replying: false,
+            touched_at: 0.0,
+            scene: Scene::Idle,
+            previous: Scene::Idle,
+            fade: 1.0,
+            slide: 0.0,
+            x: rest,
+            y: rest,
+            w: rest,
+            h: rest,
+            radius: rest,
+            bubble: rest,
+            press: rest,
+            nudge: rest,
+            shown: rest,
+            placed: false,
+            touch: Touch::default(),
+            hits: Vec::new(),
+            reply_box: None,
+            bubble_scene: None,
+            list: List::new(),
+            now: 0.0,
+            frame_at: 0.0,
+            animating: false,
+            pending: Vec::new(),
+            out: Vec::with_capacity(2048),
+            last_draw: Vec::with_capacity(1024),
+        }
+    }
+
+    // ---- events ----
+
+    /// Malformed events are ignored rather than trusted: missing numbers read as 0, missing strings as "".
+    pub fn event(&mut self, now: f64, kind: i32, text: &str, nums: &[f64]) {
+        self.now = self.now.max(now);
+        let n = |i: usize| {
+            nums.get(i)
+                .copied()
+                .filter(|v| v.is_finite())
+                .unwrap_or(0.0)
+        };
+        let key = n(0) as i32;
+        let mut words = text.split('\u{1f}');
+        match kind {
+            ev::SCREEN => self.screen = (n(0) as f32).clamp(200.0, 4000.0),
+            ev::SETTING => self.settings.set(n(0) as usize, n(1) as f32),
+            ev::STATE => self.set_state(n(0) as usize, n(1) as f32),
+            ev::CLOCK => self.clock = text.into(),
+            ev::MEDIA => {
+                let old = self.media.iter().find(|m| m.key == key);
+                let playing = n(5) != 0.0;
+                let paused_at = match old {
+                    _ if playing => NEVER,
+                    Some(m) if !m.playing => m.paused_at,
+                    Some(_) => self.now,
+                    None => self.now - PAUSED_MS,
+                };
+                let m = Media {
+                    key,
+                    app: n(1) as i32,
+                    cover: n(2) as i32,
+                    backdrop: n(3) as i32,
+                    accent: n(4) as i64 as u32 | 0xFF00_0000,
+                    playing,
+                    position: n(6),
+                    speed: if n(7) > 0.0 { n(7) } else { 1.0 },
+                    duration: n(8),
+                    can_seek: n(9) != 0.0,
+                    title: words.next().unwrap_or("").into(),
+                    artist: words.next().unwrap_or("").into(),
+                    at: self.now,
+                    paused_at,
+                };
+                upsert(&mut self.media, m, |m| m.key);
+            }
+            ev::MEDIA_GONE => self.media.retain(|m| m.key != key),
+            ev::ACTIVITY => {
+                let old = self.activities.iter().find(|a| a.key == key);
+                let time = nums
+                    .get(4)
+                    .copied()
+                    .filter(|v| v.is_finite())
+                    .unwrap_or(-1.0);
+                let a = Activity {
+                    key,
+                    kind: Kind::from(n(1)),
+                    app: n(2) as i32,
+                    accent: n(3) as i64 as u32 | 0xFF00_0000,
+                    time,
+                    at: self.now,
+                    running: n(5) != 0.0,
+                    total: old.map_or(time, |a| a.total.max(time)),
+                    progress: nums.get(6).map_or(-1.0, |&p| p as f32).min(1.0),
+                    title: words.next().unwrap_or("").into(),
+                    text: words.next().unwrap_or("").into(),
+                    actions: words
+                        .filter(|w| !w.is_empty())
+                        .take(3)
+                        .map(Into::into)
+                        .collect(),
+                };
+                let (ringing, was) = (a.kind == Kind::Ringing, old.map(|a| a.kind));
+                upsert(&mut self.activities, a, |a| a.key);
+                if ringing && was != Some(Kind::Ringing) && self.settings.on(Set::activities) {
+                    (self.open, self.auto_opened, self.note) =
+                        (Some(Page::Activity(key)), true, None);
+                    self.replying = false;
+                } else if !ringing && was == Some(Kind::Ringing) && self.auto_opened {
+                    self.close();
+                }
+            }
+            ev::ACTIVITY_GONE => self.activities.retain(|a| a.key != key),
+            // A fifth number forces it, for the "try it" button.
+            ev::NOTE if !self.settings.on(Set::notes) && n(4) == 0.0 => {}
+            ev::NOTE => {
+                let note = Note {
+                    key,
+                    app: n(1) as i32,
+                    accent: n(2) as i64 as u32 | 0xFF00_0000,
+                    can_reply: n(3) != 0.0,
+                    title: words.next().unwrap_or("").into(),
+                    text: words.next().unwrap_or("").into(),
+                    actions: words
+                        .filter(|w| !w.is_empty())
+                        .take(3)
+                        .map(Into::into)
+                        .collect(),
+                };
+                // Never pull the card away from someone who is using it.
+                let busy = self.open.is_some() || (self.replying && self.note != Some(key));
+                upsert(&mut self.notes, note, |n| n.key);
+                if !busy {
+                    self.note = Some(key);
+                    self.touched_at = self.now;
+                }
+                if self.notes.len() > 20 {
+                    let shown = self.note;
+                    let drop = self
+                        .notes
+                        .iter()
+                        .position(|n| Some(n.key) != shown)
+                        .unwrap();
+                    self.notes.remove(drop);
+                }
+            }
+            ev::NOTE_GONE => {
+                self.notes.retain(|n| n.key != key);
+            }
+            ev::ALERT => {
+                let kind = match key {
+                    0 => AlertKind::Charging,
+                    1 => AlertKind::LowBattery,
+                    2 => AlertKind::Ringer,
+                    3 => AlertKind::Dnd,
+                    _ => AlertKind::Headphones,
+                };
+                if self.settings.on(Set::alerts) {
+                    self.alert = Some(Alert {
+                        kind,
+                        value: n(1) as i32,
+                        label: text.into(),
+                        until: self.now + ALERT_MS,
+                    });
+                }
+            }
+            ev::APPS => self.apps = nums.iter().take(10).map(|&n| n as i32).collect(),
+            ev::CLOSE => self.close(),
+            ev::OPEN => self.open_best(),
+            _ => {}
+        }
+    }
+
+    fn set_state(&mut self, which: usize, value: f32) {
+        // A slider under the finger wins over the echo of its own change.
+        let held = match which {
+            state::BRIGHTNESS => self.touch.dragging(Hit::Brightness),
+            state::VOLUME => self.touch.dragging(Hit::Volume),
+            state::TORCH => value > 0.0 && self.touch.dragging(Hit::TorchLevel),
+            _ => false,
+        };
+        if which < state::COUNT && !held {
+            self.state[which] = value;
+        }
+        if which == state::SCREEN_ON && value == 0.0 {
+            self.close();
+            self.alert = None;
+        }
+    }
+
+    pub(crate) fn is(&self, which: usize) -> bool {
+        self.state[which] != 0.0
+    }
+
+    // ---- what to show ----
+
+    pub(crate) fn close(&mut self) {
+        (self.open, self.note, self.replying, self.auto_opened) = (None, None, false, false);
+    }
+
+    pub(crate) fn open_page(&mut self, page: Page) {
+        (self.open, self.note, self.replying, self.auto_opened) = (Some(page), None, false, false);
+        self.alert = None;
+        self.touched_at = self.now;
+    }
+
+    /// Opens on whatever the pill is showing.
+    pub(crate) fn open_best(&mut self) {
+        let page = match self.compact().0 {
+            Scene::Media(k) => Page::Media(k),
+            Scene::Activity(k) => Page::Activity(k),
+            _ => Page::Controls,
+        };
+        self.open_page(page);
+    }
+
+    pub(crate) fn pages(&self) -> Vec<Page> {
+        let mut pages: Vec<Page> = Vec::new();
+        if self.settings.on(Set::activities) {
+            pages.extend(self.activities.iter().map(|a| Page::Activity(a.key)));
+        }
+        if self.settings.on(Set::media) {
+            pages.extend(self.media.iter().map(|m| Page::Media(m.key)));
+        }
+        pages.push(Page::Controls);
+        pages
+    }
+
+    /// The pill's content, and what goes in the bubble beside it.
+    pub(crate) fn compact(&self) -> (Scene, Option<Scene>) {
+        let mut items = Vec::with_capacity(4);
+        if self.settings.on(Set::activities) {
+            let calls = self
+                .activities
+                .iter()
+                .filter(|a| matches!(a.kind, Kind::Call | Kind::Ringing));
+            let rest = self
+                .activities
+                .iter()
+                .filter(|a| !matches!(a.kind, Kind::Call | Kind::Ringing));
+            items.extend(calls.chain(rest).map(|a| Scene::Activity(a.key)));
+        }
+        if self.settings.on(Set::media) {
+            let recent = |m: &&Media| !m.playing && self.now - m.paused_at < PAUSED_MS;
+            let m = self
+                .media
+                .iter()
+                .find(|m| m.playing)
+                .or_else(|| self.media.iter().find(recent));
+            items.extend(m.map(|m| Scene::Media(m.key)));
+        }
+        if self.is(state::TORCH) {
+            items.push(Scene::Torch);
+        }
+        (
+            items.first().copied().unwrap_or(Scene::Idle),
+            items.get(1).copied(),
+        )
+    }
+
+    fn visible(&self) -> bool {
+        self.is(state::SCREEN_ON)
+            && (self.settings.on(Set::lock_screen) || !self.is(state::LOCKED))
+            && (self.settings.on(Set::landscape) || !self.is(state::LANDSCAPE))
+    }
+
+    fn expire(&mut self) {
+        let now = self.now;
+        if self.alert.as_ref().is_some_and(|a| now >= a.until) {
+            self.alert = None;
+        }
+        if self.touch.down {
+            self.touched_at = now;
+        }
+        if self
+            .note
+            .is_some_and(|k| !self.notes.iter().any(|n| n.key == k))
+        {
+            (self.note, self.replying) = (None, false);
+        }
+        if self.note.is_some() && now >= self.note_deadline() {
+            self.note = None;
+        }
+        if self.open.is_some_and(|p| !self.pages().contains(&p))
+            || (self.open.is_some() && now >= self.close_deadline())
+        {
+            self.close();
+        }
+    }
+
+    fn note_deadline(&self) -> f64 {
+        if self.replying {
+            NEVER
+        } else {
+            self.touched_at + NOTE_MS
+        }
+    }
+
+    fn close_deadline(&self) -> f64 {
+        let seconds = self.settings.get(Set::auto_close) as f64;
+        if seconds == 0.0 || self.auto_opened {
+            NEVER
+        } else {
+            self.touched_at + seconds * 1000.0
+        }
+    }
+
+    // ---- frame ----
+
+    /// Advances to `now` (ms) and returns the display list. See `list.rs` for the format and `header` for the first words.
+    pub fn frame(&mut self, now: f64) -> &[i32] {
+        let elapsed = (now - self.frame_at).max(0.0);
+        self.frame_at = now;
+        let dt = if self.animating {
+            (elapsed / 1000.0).min(0.05) as f32
+        } else {
+            1.0 / 120.0
+        };
+        self.now = self.now.max(now);
+        self.list.begin();
+        self.touch_timers();
+        self.expire();
+
+        let (compact, second) = self.compact();
+        let target = if let Some(key) = self.note {
+            Scene::Note(key)
+        } else if let Some(page) = self.open {
+            Scene::Open(page)
+        } else if self.alert.is_some() {
+            Scene::Alert
+        } else {
+            compact
+        };
+        self.go(target);
+
+        let visible = self.visible();
+        let empty = self.scene == Scene::Idle && !self.settings.on(Set::idle_pill);
+        self.shown.target = if visible && !empty { 100.0 } else { 0.0 };
+        let (w, h, r) = self.size(self.scene);
+        let margin = 8.0 + w / 2.0;
+        let middle = self.screen / 2.0;
+        let wanted = middle + self.settings.get(Set::offset_x);
+        self.x.target = if margin >= middle {
+            middle
+        } else {
+            wanted.clamp(margin, self.screen - margin)
+        };
+        self.y.target = self.settings.get(Set::offset_y);
+        self.w.target = w;
+        self.h.target = h;
+        self.radius.target = r;
+        let room = self.x.target + w / 2.0 + 6.0 + h <= self.screen;
+        let bubble = second.filter(|_| !self.scene.is_card() && self.scene != Scene::Alert && room);
+        self.bubble.target = if bubble.is_some() { 100.0 } else { 0.0 };
+        if bubble.is_some() {
+            self.bubble_scene = bubble;
+        }
+
+        if !self.placed {
+            // First frame: be in place instead of flying in.
+            for s in [
+                &mut self.x,
+                &mut self.y,
+                &mut self.w,
+                &mut self.h,
+                &mut self.radius,
+                &mut self.shown,
+            ] {
+                s.snap(s.target);
+            }
+            self.placed = true;
+        }
+        let bounce = self.settings.get(Set::bounce) / 100.0;
+        let shape = if self.scene.is_card() {
+            Tune::new(0.42, 1.0 - 0.4 * bounce)
+        } else {
+            Tune::new(0.36, 1.0 - 0.3 * bounce)
+        };
+        for s in [
+            &mut self.x,
+            &mut self.y,
+            &mut self.w,
+            &mut self.h,
+            &mut self.radius,
+        ] {
+            s.step(dt, shape);
+        }
+        self.bubble.step(dt, shape);
+        self.press.step(dt, Tune::new(0.22, 0.8));
+        self.nudge.step(dt, Tune::new(0.35, 0.6));
+        self.shown.step(dt, Tune::new(0.3, 1.0));
+        self.fade = (self.fade + dt / 0.24).min(1.0);
+
+        self.reply_box = None;
+        self.hits.clear();
+        if self.shown.value > 0.5 {
+            self.draw();
+        }
+
+        self.animating = self.fade < 1.0
+            || [
+                &self.x,
+                &self.y,
+                &self.w,
+                &self.h,
+                &self.radius,
+                &self.bubble,
+                &self.press,
+                &self.nudge,
+                &self.shown,
+            ]
+            .iter()
+            .any(|s| s.moving());
+        let wake = if !self.is(state::SCREEN_ON) {
+            self.animating = false;
+            -1
+        } else if self.animating {
+            0
+        } else {
+            self.next_wake(visible)
+        };
+        self.emit(visible, wake)
+    }
+
+    pub fn last_frame(&self) -> &[i32] {
+        &self.out
+    }
+
+    fn go(&mut self, target: Scene) {
+        if self.scene == target {
+            return;
+        }
+        let pages = self.pages();
+        let at = |s: Scene| match s {
+            Scene::Open(p) => pages.iter().position(|q| *q == p),
+            _ => None,
+        };
+        self.slide = match (at(self.scene), at(target)) {
+            (Some(a), Some(b)) => {
+                if b > a {
+                    36.0
+                } else {
+                    -36.0
+                }
+            }
+            _ => 0.0,
+        };
+        // Interrupted halfway: keep the older scene as the outgoing one only while it's still the visible one.
+        if self.fade > 0.5 {
+            self.previous = self.scene;
+        }
+        self.scene = target;
+        self.fade = 0.0;
+        self.nudge.target = 0.0;
+    }
+
+    /// Milliseconds until something changes by itself, or -1 for "only when an event arrives".
+    fn next_wake(&self, visible: bool) -> i32 {
+        let mut at = NEVER;
+        let now = self.now;
+        if let Some(a) = &self.alert {
+            at = at.min(a.until);
+        }
+        if self.note.is_some() {
+            at = at.min(self.note_deadline());
+        }
+        if self.open.is_some() {
+            at = at.min(self.close_deadline());
+        }
+        at = at.min(self.touch.wake());
+        if visible {
+            if let (Scene::Media(k), _) | (_, Some(Scene::Media(k))) = self.compact()
+                && let Some(m) = self.media.iter().find(|m| m.key == k && !m.playing)
+            {
+                at = at.min(m.paused_at + PAUSED_MS);
+            }
+            match self.scene {
+                Scene::Media(k) | Scene::Open(Page::Media(k)) => {
+                    if let Some(m) = self.media.iter().find(|m| m.key == k && m.playing) {
+                        if self.settings.on(Set::equalizer) {
+                            at = at.min(now + 66.0);
+                        } else if self.scene.is_card() {
+                            at = at.min(now + 1000.0 - m.position(now) % 1000.0);
+                        }
+                    }
+                }
+                Scene::Activity(k) | Scene::Open(Page::Activity(k)) => {
+                    if let Some(a) = self
+                        .activities
+                        .iter()
+                        .find(|a| a.key == k && a.running && a.has_clock())
+                    {
+                        let part = a.clock(now) % 1000.0;
+                        let left = if a.kind == Kind::Timer {
+                            part
+                        } else {
+                            1000.0 - part
+                        };
+                        if a.kind != Kind::Timer || a.clock(now) > 0.0 {
+                            at = at.min(now + if left < 1.0 { 1000.0 } else { left });
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        if at == NEVER {
+            -1
+        } else {
+            (at - now).ceil().clamp(1.0, 3_600_000.0) as i32
+        }
+    }
+
+    fn emit(&mut self, visible: bool, wake: i32) -> &[i32] {
+        let f = |v: f32| v.to_bits() as i32;
+        let mut h = [0; HEADER];
+        h[2] = wake;
+        // Touches outside this area go to the app underneath.
+        let touch = if visible {
+            self.touch_area()
+        } else {
+            Rect::default()
+        };
+        [h[3], h[4], h[5], h[6]] = [f(touch.l), f(touch.t), f(touch.r), f(touch.b)];
+        let calm = !self.scene.is_card() && self.h.value <= self.h.target + 0.1;
+        let (_, pill, _) = self.size(Scene::Idle);
+        h[7] = f(if calm {
+            self.y.target + pill + 6.0
+        } else {
+            TALL
+        });
+        if let Some(r) = self.reply_box {
+            [h[8], h[9], h[10], h[11]] = [f(r.l), f(r.t), f(r.r), f(r.b)];
+            h[12] |= 1;
+        }
+        h[12] |= (self.open.is_some() || self.note.is_some()) as i32 * 2;
+        h[13] = self.note.unwrap_or(0);
+        for (code, key, value) in self.pending.drain(..) {
+            self.list.action(code, key, value);
+        }
+        self.list.finish(h, &mut self.out);
+        let draw = &self.out[self.out[0] as usize..];
+        if draw != self.last_draw {
+            self.last_draw.clear();
+            self.last_draw.extend_from_slice(draw);
+            self.out[12] |= 4; // Something changed: redraw.
+        }
+        &self.out
+    }
+
+    fn touch_area(&self) -> Rect {
+        let (w, h) = (self.w.target, self.h.target);
+        let mut r = Rect::new(self.x.target - w / 2.0, self.y.target, w, h);
+        if self.bubble.target > 0.0 {
+            r.r += 6.0 + h;
+        }
+        r.t = 0.0;
+        Rect {
+            l: r.l.max(0.0),
+            t: r.t,
+            r: r.r.min(self.screen),
+            b: r.b + 4.0,
+        }
+    }
+}
+
+fn upsert<T>(items: &mut Vec<T>, item: T, key: impl Fn(&T) -> i32) {
+    match items.iter_mut().find(|i| key(i) == key(&item)) {
+        Some(slot) => *slot = item,
+        None => items.push(item),
+    }
+}

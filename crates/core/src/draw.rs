@@ -1,0 +1,831 @@
+//! Sizes and drawing for every scene.
+
+use crate::anim::{lerp, unlerp};
+use crate::icons::Icon;
+use crate::island::{Island, Page, Scene};
+use crate::list::{Align, List, Rect, Style};
+use crate::model::{Activity, AlertKind, Kind, Media, Note, clock, state};
+use crate::settings::Set;
+use crate::touch::Hit;
+
+const BLACK: u32 = 0xFF00_0000;
+const INK: u32 = 0xFFFF_FFFF;
+const DIM: u32 = 0xA8FF_FFFF;
+const FAINT: u32 = 0x26FF_FFFF;
+const GREEN: u32 = 0xFF4C_D97B;
+const RED: u32 = 0xFFFF_5D52;
+const AMBER: u32 = 0xFFFF_B454;
+const PURPLE: u32 = 0xFFC7_72FE;
+
+const PAD: f32 = 18.0;
+/// Kept clear in the middle of the pill for the camera.
+const CAMERA: f32 = 40.0;
+
+fn style(size: f32, weight: i32, color: u32) -> Style {
+    Style {
+        size,
+        weight,
+        color,
+    }
+}
+
+struct Paint {
+    list: List,
+    hits: Vec<(Rect, Hit)>,
+    /// Off while drawing the scene that's fading out.
+    live: bool,
+}
+
+impl Paint {
+    fn hit(&mut self, r: Rect, hit: Hit) {
+        if self.live {
+            self.hits.push((r, hit));
+        }
+    }
+}
+
+fn icon_of(a: &Activity) -> (Icon, u32) {
+    match a.kind {
+        Kind::Timer | Kind::Stopwatch => (Icon::Timer, AMBER),
+        Kind::Call | Kind::Ringing => (Icon::Call, GREEN),
+        Kind::Navigation => (Icon::Nav, 0xFF6F_B1FF),
+        Kind::Progress => (Icon::Download, a.accent),
+    }
+}
+
+impl Island {
+    fn pill(&self) -> f32 {
+        self.settings.get(Set::height)
+    }
+
+    fn card_width(&self) -> f32 {
+        (self.screen - 16.0).min(400.0)
+    }
+
+    /// Final width, height and corner radius of a scene.
+    pub(crate) fn size(&self, scene: Scene) -> (f32, f32, f32) {
+        let (width, pill) = (self.settings.get(Set::width), self.pill());
+        let sides = |side: f32| {
+            (
+                width.max(CAMERA + 2.0 * side).min(self.screen - 16.0),
+                pill,
+                pill / 2.0,
+            )
+        };
+        let top = pill + 10.0;
+        let dots = if self.pages().len() > 1 { 12.0 } else { 0.0 };
+        let inner = match scene {
+            Scene::Idle => return (width, pill, pill / 2.0),
+            Scene::Media(_) => return sides(pill + 8.0),
+            Scene::Torch => return sides(52.0),
+            Scene::Alert => {
+                let label = self.alert.as_ref().map_or(0, |a| a.label.chars().count()) as f32;
+                return sides((label * 7.4 + pill + 6.0).clamp(84.0, 150.0));
+            }
+            Scene::Activity(k) => {
+                let text = self
+                    .activities
+                    .iter()
+                    .find(|a| a.key == k)
+                    .map_or(0, |a| a.short(self.now).chars().count());
+                return sides((text as f32 * 8.2 + 18.0).clamp(pill + 8.0, 96.0));
+            }
+            Scene::Open(Page::Media(_)) => 172.0 + dots,
+            Scene::Open(Page::Controls) => {
+                let rows = self.apps.len().div_ceil(5) as f32;
+                104.0 + if rows > 0.0 { 6.0 + rows * 56.0 } else { 0.0 } + 14.0 + dots
+            }
+            Scene::Open(Page::Activity(k)) => {
+                let a = self.activities.iter().find(|a| a.key == k);
+                let bar = a.is_some_and(|a| a.fraction(self.now).is_some());
+                let buttons = a.is_some_and(|a| !a.actions.is_empty());
+                48.0 + if bar { 24.0 } else { 0.0 } + if buttons { 54.0 } else { 0.0 } + 16.0 + dots
+            }
+            Scene::Note(k) => {
+                let n = self.notes.iter().find(|n| n.key == k);
+                let body = n
+                    .map_or(0.0, |n| 22.0 + self.note_lines(n) as f32 * 19.0)
+                    .max(40.0);
+                let row = self.replying || n.is_some_and(|n| n.can_reply || !n.actions.is_empty());
+                body + if row { 54.0 } else { 0.0 } + 16.0
+            }
+        };
+        (
+            self.card_width(),
+            top + inner,
+            self.settings.get(Set::roundness),
+        )
+    }
+
+    /// Close enough without asking Android to measure: the text is cut to this many lines anyway.
+    fn note_lines(&self, n: &Note) -> i32 {
+        let per_line = ((self.card_width() - 2.0 * PAD - 52.0) / 7.0).max(8.0) as usize;
+        let lines: usize = n
+            .text
+            .lines()
+            .map(|l| l.chars().count().div_ceil(per_line).max(1))
+            .sum();
+        lines.clamp(1, 4) as i32
+    }
+
+    pub(crate) fn draw(&mut self) {
+        let mut p = Paint {
+            list: std::mem::take(&mut self.list),
+            hits: std::mem::take(&mut self.hits),
+            live: false,
+        };
+        let shown = (self.shown.value / 100.0).clamp(0.0, 1.0);
+        let (x, y, w, h) = (
+            self.x.value,
+            self.y.value,
+            self.w.value.max(1.0),
+            self.h.value.max(1.0),
+        );
+        let body = Rect::new(x - w / 2.0, y, w, h);
+        let radius = self.radius.value.clamp(0.0, h / 2.0);
+        p.list.alpha = shown;
+        p.list.save();
+        p.list.transform(
+            0.0,
+            0.0,
+            (1.0 - self.press.value * 0.005) * lerp(0.7, 1.0, shown),
+            x,
+            y,
+        );
+
+        self.draw_bubble(&mut p, body);
+        p.list.rect(body, radius, BLACK);
+        p.list.save();
+        p.list.clip(body, radius);
+
+        // The outgoing scene is gone before the new one is half in, so text never overlaps.
+        let leaving = (1.0 - self.fade / 0.4).max(0.0);
+        let entering = unlerp(0.35, 1.0, self.fade);
+        let hero = self.hero();
+        for (scene, alpha, live) in [
+            (self.previous, leaving, false),
+            (self.scene, entering, true),
+        ] {
+            if alpha <= 0.0 {
+                continue;
+            }
+            p.live = live;
+            p.list.alpha = shown * alpha;
+            let (sw, sh, _) = self.size(scene);
+            let area = Rect::new(x - sw / 2.0, y, sw, sh);
+            let ease = 1.0 - (1.0 - self.fade) * (1.0 - self.fade);
+            let dx = if live {
+                self.nudge.value + self.slide * (1.0 - ease)
+            } else {
+                -self.slide * ease
+            };
+            // Cards grow with their contents, so nothing is cut off at the sides on the way.
+            let scale = if scene.is_card() {
+                (w / sw).clamp(0.4, 1.04)
+            } else {
+                1.0
+            };
+            if let (Scene::Open(Page::Media(k)), true) = (scene, self.settings.on(Set::backdrop))
+                && let Some(m) = self.media.iter().find(|m| m.key == k && m.backdrop != 0)
+            {
+                p.list.image(m.backdrop, body, radius);
+                p.list.rect(body, radius, 0x7000_0000);
+            }
+            p.list.save();
+            p.list.transform(dx, 0.0, scale, x, y);
+            self.draw_scene(&mut p, scene, area, hero.is_some());
+            p.list.restore();
+        }
+        if let Some((m, from, to)) = hero {
+            // The cover travels between the pill and the card instead of fading.
+            let t = unlerp(self.pill(), self.size(Scene::Open(Page::Media(m.key))).1, h);
+            let mix = |a: f32, b: f32| lerp(a, b, t);
+            let r = Rect {
+                l: mix(from.l, to.l),
+                t: mix(from.t, to.t),
+                r: mix(from.r, to.r),
+                b: mix(from.b, to.b),
+            };
+            p.list.alpha = shown;
+            self.draw_cover(&mut p, m, r, mix(from.w() / 2.0, 12.0));
+        }
+        p.list.restore();
+        p.list.restore();
+        (self.list, self.hits) = (p.list, p.hits);
+        if self.replying
+            && self.fade >= 1.0
+            && let Scene::Note(_) = self.scene
+        {
+            let (sw, sh, _) = self.size(self.scene);
+            let l = x - sw / 2.0 + PAD;
+            self.reply_box = Some(Rect::new(
+                l + 14.0,
+                y + sh - 60.0,
+                sw - 2.0 * PAD - 66.0,
+                44.0,
+            ));
+        }
+    }
+
+    /// The song's cover, when it's moving between pill and card.
+    fn hero(&self) -> Option<(&Media, Rect, Rect)> {
+        let key = match (self.previous, self.scene) {
+            (Scene::Media(a), Scene::Open(Page::Media(b)))
+            | (Scene::Open(Page::Media(a)), Scene::Media(b))
+                if a == b =>
+            {
+                a
+            }
+            _ => return None,
+        };
+        if self.fade >= 1.0 && !self.h.moving() {
+            return None;
+        }
+        let m = self.media.iter().find(|m| m.key == key)?;
+        let small = self.size(Scene::Media(key));
+        let big = self.size(Scene::Open(Page::Media(key)));
+        let (x, y) = (self.x.value, self.y.value);
+        Some((
+            m,
+            self.small_cover(x - small.0 / 2.0, y),
+            Rect::new(x - big.0 / 2.0 + PAD, y + self.pill() + 10.0, 56.0, 56.0),
+        ))
+    }
+
+    fn small_cover(&self, left: f32, top: f32) -> Rect {
+        let pill = self.pill();
+        Rect::around(left + pill / 2.0 + 1.0, top + pill / 2.0, pill - 9.0)
+    }
+
+    fn draw_cover(&self, p: &mut Paint, m: &Media, r: Rect, radius: f32) {
+        if m.cover != 0 {
+            p.list.image(m.cover, r, radius);
+        } else if m.app != 0 {
+            p.list.image(m.app, r, radius);
+        } else {
+            p.list.rect(r, radius, FAINT);
+            p.list.icon(Icon::Note, r.cx(), r.cy(), r.w() * 0.6, INK);
+        }
+    }
+
+    fn accent(&self, c: u32) -> u32 {
+        if self.settings.on(Set::colors) {
+            c
+        } else {
+            INK
+        }
+    }
+
+    fn draw_bubble(&self, p: &mut Paint, body: Rect) {
+        let t = (self.bubble.value / 100.0).max(0.0);
+        let (Some(scene), true) = (self.bubble_scene, t > 0.01) else {
+            return;
+        };
+        let size = self.pill();
+        let cx = lerp(body.r - size / 2.0, body.r + 6.0 + size / 2.0, t);
+        let r = Rect::around(cx, body.t + size / 2.0, size * lerp(0.6, 1.0, t.min(1.0)));
+        p.live = true;
+        p.list.rect(r, r.w() / 2.0, BLACK);
+        let before = p.list.alpha;
+        p.list.alpha *= t.min(1.0);
+        match scene {
+            Scene::Media(k) => {
+                if let Some(m) = self.media.iter().find(|m| m.key == k) {
+                    self.draw_cover(p, m, r.grow(-4.5), (r.w() - 9.0) / 2.0);
+                }
+            }
+            Scene::Activity(k) => {
+                if let Some(a) = self.activities.iter().find(|a| a.key == k) {
+                    let (icon, color) = icon_of(a);
+                    if let Some(f) = a.fraction(self.now) {
+                        // Whole degrees, so the ring only redraws when it visibly moves.
+                        p.list
+                            .arc(r.grow(-4.0), -90.0, (360.0 * f).round(), 2.4, color);
+                    }
+                    p.list.icon(icon, r.cx(), r.cy(), size * 0.5, color);
+                }
+            }
+            _ => p.list.icon(Icon::Torch, r.cx(), r.cy(), size * 0.56, INK),
+        }
+        p.list.alpha = before;
+        p.hit(r.grow(4.0), Hit::Bubble);
+        p.live = false;
+    }
+
+    fn draw_scene(&self, p: &mut Paint, scene: Scene, a: Rect, hero: bool) {
+        let pill = self.pill();
+        let mid = a.t + pill / 2.0;
+        match scene {
+            Scene::Idle => {}
+            Scene::Media(k) => {
+                let Some(m) = self.media.iter().find(|m| m.key == k) else {
+                    return;
+                };
+                if !hero {
+                    let r = self.small_cover(a.l, a.t);
+                    self.draw_cover(p, m, r, r.w() / 2.0);
+                }
+                self.draw_bars(p, m, a.r - pill / 2.0 - 3.0, mid, pill * 0.5);
+            }
+            Scene::Activity(k) => {
+                let Some(act) = self.activities.iter().find(|x| x.key == k) else {
+                    return;
+                };
+                let (icon, color) = icon_of(act);
+                p.list
+                    .icon(icon, a.l + pill / 2.0 + 2.0, mid, pill * 0.6, color);
+                let max = (a.w() - CAMERA) / 2.0 - 12.0;
+                p.list.text(
+                    &act.short(self.now),
+                    a.r - 12.0,
+                    mid,
+                    max,
+                    style(14.0, 600, color),
+                    Align::Right,
+                );
+            }
+            Scene::Torch => {
+                let level = self.state[state::TORCH];
+                p.list
+                    .icon(Icon::Torch, a.l + pill / 2.0 + 2.0, mid, pill * 0.6, INK);
+                let text = if self.is(state::TORCH_DIMS) {
+                    format!("{}%", (level * 100.0).round())
+                } else {
+                    "On".into()
+                };
+                p.list.text(
+                    &text,
+                    a.r - 13.0,
+                    mid,
+                    50.0,
+                    style(14.0, 600, INK),
+                    Align::Right,
+                );
+            }
+            Scene::Alert => self.draw_alert(p, a, mid),
+            Scene::Note(k) => {
+                self.draw_strip(p, a, mid);
+                self.draw_note(p, k, a);
+            }
+            Scene::Open(page) => {
+                self.draw_strip(p, a, mid);
+                let inner = Rect {
+                    l: a.l + PAD,
+                    t: a.t + pill + 10.0,
+                    r: a.r - PAD,
+                    b: a.b,
+                };
+                match page {
+                    Page::Media(k) => self.draw_player(p, k, inner, hero),
+                    Page::Activity(k) => self.draw_activity(p, k, inner),
+                    Page::Controls => self.draw_controls(p, inner),
+                }
+                self.draw_dots(p, page, a);
+            }
+        }
+    }
+
+    /// Clock and battery on either side of the camera, or together when the camera sits in a corner.
+    fn draw_strip(&self, p: &mut Paint, a: Rect, mid: f32) {
+        let offset = self.settings.get(Set::offset_x);
+        let small = |c| style(13.0, 600, c);
+        let battery = self.state[state::BATTERY];
+        let level = format!("{battery}%");
+        let color = if self.is(state::CHARGING) {
+            GREEN
+        } else if battery <= 15.0 {
+            RED
+        } else {
+            DIM
+        };
+        let y = mid + 2.0;
+        let (clock_x, clock_align, battery_x, battery_align) = if offset < -40.0 {
+            (a.r - 74.0, Align::Right, a.r - PAD, Align::Right)
+        } else if offset > 40.0 {
+            (a.l + PAD, Align::Left, a.l + 74.0, Align::Left)
+        } else {
+            (a.l + PAD, Align::Left, a.r - PAD, Align::Right)
+        };
+        p.list
+            .text(&self.clock, clock_x, y, 80.0, small(DIM), clock_align);
+        if battery > 0.0 {
+            p.list
+                .text(&level, battery_x, y, 60.0, small(color), battery_align);
+        }
+    }
+
+    fn draw_dots(&self, p: &mut Paint, page: Page, a: Rect) {
+        let pages = self.pages();
+        if pages.len() < 2 {
+            return;
+        }
+        let gap = 14.0;
+        let mut x = a.cx() - gap * (pages.len() - 1) as f32 / 2.0;
+        for q in pages {
+            let on = q == page;
+            p.list.rect(
+                Rect::around(x, a.b - 12.0, if on { 6.0 } else { 5.0 }),
+                3.0,
+                if on { INK } else { 0x55FF_FFFF },
+            );
+            p.hit(Rect::new(x - gap / 2.0, a.b - 24.0, gap, 24.0), Hit::Dot(q));
+            x += gap;
+        }
+    }
+
+    fn draw_bars(&self, p: &mut Paint, m: &Media, cx: f32, cy: f32, height: f32) {
+        let color = self.accent(m.accent);
+        let moving = m.playing && self.settings.on(Set::equalizer);
+        let t = self.now / 1000.0;
+        for i in 0..4 {
+            let level = if moving {
+                let k = i as f64;
+                let wave = (t * (7.3 + k * 1.9) + k * 1.7).sin() * 0.6
+                    + (t * (12.7 - k * 2.3) + k * 0.9).sin() * 0.4;
+                0.28 + 0.72 * wave.abs() as f32
+            } else if m.playing {
+                [0.5, 0.9, 0.65, 0.4][i]
+            } else {
+                0.2
+            };
+            let h = (height * level).max(3.0);
+            let x = cx + (i as f32 - 1.5) * 4.6;
+            p.list
+                .rect(Rect::new(x - 1.4, cy - h / 2.0, 2.8, h), 1.4, color);
+        }
+    }
+
+    fn draw_alert(&self, p: &mut Paint, a: Rect, mid: f32) {
+        let Some(alert) = &self.alert else { return };
+        let (icon, color, value) = match alert.kind {
+            AlertKind::Charging => (Icon::Bolt, GREEN, format!("{}%", alert.value)),
+            AlertKind::LowBattery => (Icon::BatteryLow, RED, format!("{}%", alert.value)),
+            AlertKind::Ringer => (
+                [Icon::Mute, Icon::Vibrate, Icon::Volume][alert.value.clamp(0, 2) as usize],
+                INK,
+                String::new(),
+            ),
+            AlertKind::Dnd => (
+                Icon::Dnd,
+                PURPLE,
+                if alert.value != 0 { "On" } else { "Off" }.into(),
+            ),
+            AlertKind::Headphones => (Icon::Headphones, INK, String::new()),
+        };
+        let max = (a.w() - CAMERA) / 2.0 - 14.0;
+        p.list.text(
+            &alert.label,
+            a.l + 14.0,
+            mid,
+            max,
+            style(14.0, 600, INK),
+            Align::Left,
+        );
+        p.list.icon(icon, a.r - 20.0, mid, 18.0, color);
+        p.list.text(
+            &value,
+            a.r - 32.0,
+            mid,
+            max - 20.0,
+            style(14.0, 600, color),
+            Align::Right,
+        );
+    }
+
+    fn draw_player(&self, p: &mut Paint, key: i32, a: Rect, hero: bool) {
+        let Some(m) = self.media.iter().find(|m| m.key == key) else {
+            return;
+        };
+        let accent = self.accent(m.accent);
+        let cover = Rect::new(a.l, a.t, 56.0, 56.0);
+        if !hero {
+            self.draw_cover(p, m, cover, 12.0);
+        }
+        let text = a.l + 70.0;
+        let room = a.r - 34.0 - text;
+        let title = if m.title.is_empty() {
+            "Playing"
+        } else {
+            &m.title
+        };
+        let title_y = if m.artist.is_empty() {
+            a.t + 28.0
+        } else {
+            a.t + 18.0
+        };
+        p.list.text(
+            title,
+            text,
+            title_y,
+            room,
+            style(17.0, 600, INK),
+            Align::Left,
+        );
+        p.list.text(
+            &m.artist,
+            text,
+            a.t + 40.0,
+            room,
+            style(14.0, 400, DIM),
+            Align::Left,
+        );
+        self.draw_bars(p, m, a.r - 10.0, a.t + 28.0, 20.0);
+        p.hit(Rect::new(a.l, a.t, a.w(), 58.0), Hit::OpenApp);
+
+        let bar_y = a.t + 80.0;
+        if m.duration > 0.0 {
+            let held = self
+                .touch
+                .seek
+                .filter(|_| self.touch.dragging(Hit::Seek(key)));
+            let position = held.map_or(m.position(self.now), |s| s as f64 * m.duration);
+            let fill = (position / m.duration) as f32;
+            let thick = if held.is_some() { 9.0 } else { 6.0 };
+            let bar = Rect::new(a.l, bar_y - thick / 2.0, a.w(), thick);
+            p.list.rect(bar, thick / 2.0, 0x38FF_FFFF);
+            // Quarter-dp steps: a long song would otherwise redraw for movement nobody can see.
+            let to = ((a.w() - thick) * fill * 4.0).round() / 4.0 + thick;
+            p.list
+                .rect(Rect { r: a.l + to, ..bar }, thick / 2.0, accent);
+            let small = || style(12.0, 500, DIM);
+            p.list.text(
+                &clock(position / 1000.0, false),
+                a.l,
+                bar_y + 16.0,
+                80.0,
+                small(),
+                Align::Left,
+            );
+            p.list.text(
+                &clock(m.duration / 1000.0, false),
+                a.r,
+                bar_y + 16.0,
+                80.0,
+                small(),
+                Align::Right,
+            );
+            if m.can_seek {
+                p.hit(
+                    Rect {
+                        t: bar_y - 16.0,
+                        b: bar_y + 18.0,
+                        ..a
+                    },
+                    Hit::Seek(key),
+                );
+            }
+        }
+        let y = a.t + 130.0;
+        let x = a.cx();
+        for (dx, icon, size, hit) in [
+            (-76.0, Icon::Prev, 34.0, Hit::Prev(key)),
+            (
+                0.0,
+                if m.playing { Icon::Pause } else { Icon::Play },
+                44.0,
+                Hit::PlayPause(key),
+            ),
+            (76.0, Icon::Next, 34.0, Hit::Next(key)),
+        ] {
+            p.list.icon(icon, x + dx, y, size, INK);
+            p.hit(Rect::around(x + dx, y, 58.0), hit);
+        }
+    }
+
+    fn draw_activity(&self, p: &mut Paint, key: i32, a: Rect) {
+        let Some(act) = self.activities.iter().find(|x| x.key == key) else {
+            return;
+        };
+        let (icon, color) = icon_of(act);
+        let badge = Rect::new(a.l, a.t, 48.0, 48.0);
+        if act.app != 0
+            && matches!(
+                act.kind,
+                Kind::Call | Kind::Ringing | Kind::Progress | Kind::Navigation
+            )
+        {
+            p.list.image(act.app, badge, 24.0);
+        } else {
+            p.list.rect(badge, 24.0, color & 0xFF_FFFF | 0x3300_0000);
+            p.list.icon(icon, badge.cx(), badge.cy(), 28.0, color);
+        }
+        let mut right = a.r;
+        if act.has_clock() || act.progress >= 0.0 {
+            let short = act.short(self.now);
+            p.list.text(
+                &short,
+                a.r,
+                badge.cy(),
+                150.0,
+                style(30.0, 500, color),
+                Align::Right,
+            );
+            right -= short.len() as f32 * 17.0 + 8.0;
+        }
+        let x = a.l + 60.0;
+        let y = if act.text.is_empty() {
+            badge.cy()
+        } else {
+            a.t + 14.0
+        };
+        p.list.text(
+            &act.title,
+            x,
+            y,
+            right - x,
+            style(16.0, 600, INK),
+            Align::Left,
+        );
+        p.list.text(
+            &act.text,
+            x,
+            a.t + 35.0,
+            right - x,
+            style(14.0, 400, DIM),
+            Align::Left,
+        );
+        p.hit(Rect::new(a.l, a.t, a.w(), 50.0), Hit::OpenApp);
+        let mut y = a.t + 48.0;
+        if let Some(f) = act.fraction(self.now) {
+            let bar = Rect::new(a.l, y + 14.0, a.w(), 6.0);
+            p.list.rect(bar, 3.0, FAINT);
+            p.list.rect(
+                Rect {
+                    r: bar.l + ((bar.w() - 6.0) * f * 4.0).round() / 4.0 + 6.0,
+                    ..bar
+                },
+                3.0,
+                color,
+            );
+            y += 24.0;
+        }
+        let buttons = act.actions.len();
+        for (i, r) in row(Rect::new(a.l, y + 12.0, a.w(), 42.0), buttons).enumerate() {
+            let fill = match act.kind {
+                Kind::Ringing if i == buttons - 1 && buttons > 1 => GREEN,
+                Kind::Ringing | Kind::Call if i == 0 => RED,
+                _ => FAINT,
+            };
+            let ink = if fill == GREEN { BLACK } else { INK };
+            button(
+                p,
+                &act.actions[i],
+                r,
+                fill,
+                ink,
+                Hit::ActivityButton(key, i),
+            );
+        }
+    }
+
+    fn draw_note(&self, p: &mut Paint, key: i32, area: Rect) {
+        let Some(n) = self.notes.iter().find(|n| n.key == key) else {
+            return;
+        };
+        let a = Rect {
+            l: area.l + PAD,
+            t: area.t + self.pill() + 10.0,
+            r: area.r - PAD,
+            b: area.b,
+        };
+        let icon = Rect::new(a.l, a.t, 40.0, 40.0);
+        if n.app != 0 {
+            p.list.image(n.app, icon, 20.0);
+        } else {
+            p.list.rect(icon, 20.0, FAINT);
+            p.list.icon(Icon::Bell, icon.cx(), icon.cy(), 22.0, INK);
+        }
+        let x = a.l + 52.0;
+        p.list.text(
+            &n.title,
+            x,
+            a.t + 9.0,
+            a.r - x,
+            style(16.0, 600, INK),
+            Align::Left,
+        );
+        p.list.block(
+            &n.text,
+            x,
+            a.t + 20.0,
+            a.r - x,
+            self.note_lines(n),
+            style(14.0, 400, 0xD0FF_FFFF),
+        );
+        let bottom = Rect::new(a.l, a.b - 60.0, a.w(), 44.0);
+        if self.replying {
+            p.list.rect(bottom, 22.0, FAINT);
+            let send = Rect::around(bottom.r - 22.0, bottom.cy(), 36.0);
+            p.list.rect(send, 18.0, self.accent(n.accent));
+            p.list
+                .icon(Icon::Send, send.cx() + 1.0, send.cy(), 20.0, BLACK);
+            p.hit(send.grow(6.0), Hit::Send(key));
+            return;
+        }
+        let replies = n.can_reply as usize;
+        for (i, r) in row(bottom, (replies + n.actions.len()).min(3)).enumerate() {
+            if i < replies {
+                button(p, "Reply", r, FAINT, self.accent(n.accent), Hit::Reply);
+            } else {
+                button(
+                    p,
+                    &n.actions[i - replies],
+                    r,
+                    FAINT,
+                    INK,
+                    Hit::NoteButton(key, i - replies),
+                );
+            }
+        }
+    }
+
+    fn draw_controls(&self, p: &mut Paint, a: Rect) {
+        let half = (a.w() - 10.0) / 2.0;
+        for (i, (which, icon, hit)) in [
+            (state::BRIGHTNESS, Icon::Sun, Hit::Brightness),
+            (state::VOLUME, Icon::Volume, Hit::Volume),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let r = Rect::new(a.l + i as f32 * (half + 10.0), a.t, half, 44.0);
+            let level = self.state[which].clamp(0.0, 1.0);
+            p.list.save();
+            p.list.clip(r, 22.0);
+            p.list.rect(r, 0.0, FAINT);
+            p.list.rect(
+                Rect {
+                    r: r.l + r.w() * level,
+                    ..r
+                },
+                0.0,
+                INK,
+            );
+            // Black on the filled part, white on the empty part.
+            let over = r.l + r.w() * level > r.l + 24.0;
+            let icon = if which == state::VOLUME && level == 0.0 {
+                Icon::Mute
+            } else {
+                icon
+            };
+            p.list.icon(
+                icon,
+                r.l + 24.0,
+                r.cy(),
+                22.0,
+                if over { BLACK } else { INK },
+            );
+            p.list.restore();
+            p.hit(r, hit);
+        }
+
+        let ringer = self.state[state::RINGER];
+        let toggles = [
+            (Icon::Torch, self.is(state::TORCH), Hit::Torch),
+            (Icon::Dnd, self.is(state::DND), Hit::Dnd),
+            (
+                [Icon::Mute, Icon::Vibrate, Icon::Volume][ringer.clamp(0.0, 2.0) as usize],
+                ringer < 2.0,
+                Hit::Ringer,
+            ),
+            (Icon::Rotate, self.is(state::ROTATE), Hit::Rotate),
+            (Icon::Settings, false, Hit::Settings),
+        ];
+        let step = a.w() / 5.0;
+        for (i, (icon, on, hit)) in toggles.into_iter().enumerate() {
+            let r = Rect::around(a.l + step * (i as f32 + 0.5), a.t + 81.0, 46.0);
+            p.list.rect(r, 23.0, if on { INK } else { FAINT });
+            p.list
+                .icon(icon, r.cx(), r.cy(), 24.0, if on { BLACK } else { INK });
+            p.hit(r.grow(5.0), hit);
+        }
+        for (i, &id) in self.apps.iter().enumerate() {
+            let r = Rect::around(
+                a.l + step * ((i % 5) as f32 + 0.5),
+                a.t + 138.0 + 56.0 * (i / 5) as f32,
+                46.0,
+            );
+            p.list.image(id, r, 23.0);
+            p.hit(r.grow(5.0), Hit::App(i));
+        }
+    }
+}
+
+/// Splits a strip into equal buttons.
+fn row(r: Rect, n: usize) -> impl Iterator<Item = Rect> {
+    let w = (r.w() - 8.0 * (n.max(1) - 1) as f32) / n.max(1) as f32;
+    (0..n).map(move |i| Rect::new(r.l + i as f32 * (w + 8.0), r.t, w, r.h()))
+}
+
+fn button(p: &mut Paint, label: &str, r: Rect, fill: u32, ink: u32, hit: Hit) {
+    p.list.rect(r, r.h() / 2.0, fill);
+    p.list.text(
+        label,
+        r.cx(),
+        r.cy(),
+        r.w() - 20.0,
+        style(14.0, 600, ink),
+        Align::Center,
+    );
+    p.hit(r, hit);
+}

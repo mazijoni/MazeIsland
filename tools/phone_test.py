@@ -1,0 +1,259 @@
+#!/usr/bin/env python3
+"""Drives the installed app on an emulator like a person would, checks what happens, and measures it against the Kotlin version.
+
+Expects MazeIsland2.apk, fake.apk and (optionally) old.apk in the current folder. Results land in shots/.
+"""
+import os, re, subprocess, sys, time
+
+NEW = dict(package="com.mazedev.island2", island="com.mazedev.island2.IslandService", notify="com.mazedev.island2.NotifyService")
+OLD = dict(package="com.mazedev.island", island="com.mazedev.island.island.IslandService", notify="com.mazedev.island.media.MediaListenerService")
+os.makedirs("shots", exist_ok=True)
+report, failed = [], []
+
+
+def adb(*args, ok=True):
+    r = subprocess.run(["adb", *args], capture_output=True, text=True, timeout=180)
+    if ok and r.returncode:
+        print("adb", args, r.stdout, r.stderr)
+    return r.stdout
+
+
+def sh(cmd):
+    return adb("shell", cmd)
+
+
+def say(line):
+    print(line, flush=True)
+    report.append(line)
+
+
+def shot(name):
+    with open(f"shots/{name}.png", "wb") as f:
+        f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+
+
+def check(name, good):
+    say(f"{'ok  ' if good else 'FAIL'} {name}")
+    if not good:
+        failed.append(name)
+        shot("fail-" + re.sub(r"\W+", "-", name))
+
+
+def fake(what, wait=1.5):
+    sh(f"am start -n com.mazedev.fake/.Main --es do {what}")
+    time.sleep(wait)
+
+
+def fake_log():
+    return adb("logcat", "-d", "-s", "FakeApps:I")
+
+
+density = int(re.findall(r"\d+", sh("wm density"))[-1]) / 160
+width, height = (int(n) for n in re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
+W = width / density
+
+
+def tap(x, y):
+    sh(f"input tap {x * density:.0f} {y * density:.0f}")
+
+
+def swipe(x1, y1, x2, y2, ms=150):
+    sh(f"input swipe {x1 * density:.0f} {y1 * density:.0f} {x2 * density:.0f} {y2 * density:.0f} {ms}")
+
+
+def island_height():
+    """The window's height in dp: small for the pill, 460 while a card is open."""
+    out = sh("dumpsys window windows")
+    m = re.search(r"Window\{[^}]*Maze Island\}:.*?Requested w=\d+ h=(\d+)", out, re.S)
+    return int(m[1]) / density if m else 0
+
+
+def enable(app):
+    sh(f"settings put secure enabled_accessibility_services {app['package']}/{app['island']}")
+    sh("settings put secure accessibility_enabled 1")
+    sh(f"cmd notification allow_listener {app['package']}/{app['notify']}")
+    sh(f"cmd appops set {app['package']} WRITE_SETTINGS allow")
+    time.sleep(4)
+
+
+def disable(app):
+    sh(f"cmd notification disallow_listener {app['package']}/{app['notify']}")
+    sh("settings put secure enabled_accessibility_services ''")
+    sh(f"am force-stop {app['package']}")
+    time.sleep(2)
+
+
+def pid(app):
+    return sh(f"pidof {app['package']}").strip()
+
+
+def cpu_ms(app):
+    stat = sh(f"cat /proc/{pid(app)}/stat").rsplit(")", 1)[1].split()
+    return (int(stat[11]) + int(stat[12])) * 10
+
+
+def frames(app):
+    return sum(int(n) for n in re.findall(r"Total frames rendered: (\d+)", sh(f"dumpsys gfxinfo {app['package']}")))
+
+
+def measure(app, label, seconds=30):
+    a, f, t = cpu_ms(app), frames(app), time.time()
+    time.sleep(seconds)
+    took = time.time() - t
+    cpu, drawn = (cpu_ms(app) - a) / took / 10, (frames(app) - f) / took
+    mem = re.search(r"TOTAL PSS:\s*(\d+)", sh(f"dumpsys meminfo {app['package']}"))
+    say(f"     {label}: {cpu:.2f}% of one core, {drawn:.1f} frames/s, {int(mem[1]) / 1024 if mem else 0:.0f} MB")
+
+
+def press_text(text):
+    sh("uiautomator dump /sdcard/ui.xml")
+    m = re.search(rf'text="{text}"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh("cat /sdcard/ui.xml"))
+    if m:
+        x1, y1, x2, y2 = map(int, m.groups())
+        sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+    return bool(m)
+
+
+def functions():
+    enable(NEW)
+    sh("input keyevent HOME")
+    time.sleep(2)
+    check("the island is on screen", 20 < island_height() < 100)
+    check("it can't use the internet", "android.permission.INTERNET" not in sh(f"dumpsys package {NEW['package']}"))
+    shot("01-idle")
+
+    fake("song")
+    shot("02-song")
+    # A tap waits a moment in case it's a double tap, so give the card time to open.
+    tap(W / 2, 24)
+    time.sleep(1.5)
+    check("a tap opens the player", island_height() > 300)
+    shot("03-player")
+    tap(W / 2, 180)
+    time.sleep(0.8)
+    check("pause reaches the player", "pause" in fake_log())
+    tap(W / 2 + 76, 180)
+    time.sleep(0.8)
+    check("next reaches the player", "next" in fake_log())
+    tap(W / 2, 130)
+    time.sleep(0.8)
+    check("tapping the bar seeks to the middle", re.search(r"seek 10[4-9]", fake_log()) is not None)
+    tap(W / 2, 800)
+    time.sleep(1.5)
+    check("touching outside closes it", island_height() < 100)
+    fake("song")
+    swipe(W / 2 - 30, 24, W / 2 + 60, 24)
+    time.sleep(1)
+    check("a swipe on the pill skips back", "previous" in fake_log())
+
+    fake("timer")
+    shot("04-timer-and-song")
+    swipe(W / 2, 24, W / 2, 120)
+    time.sleep(1.2)
+    shot("05-timer-card")
+    swipe(300, 80, 100, 80)
+    time.sleep(1)
+    swipe(300, 80, 100, 80)
+    time.sleep(1)
+    shot("06-controls")
+    swipe(60, 72, 130, 72, 400)
+    time.sleep(1)
+    level = int(sh("settings get system screen_brightness") or 0)
+    check(f"the brightness slider works (now {level})", level > 140 or level < 90)
+    tap(W / 2, 800)
+    fake("clear")
+
+    fake("call", 2.5)
+    check("an incoming call opens by itself", island_height() > 300)
+    shot("07-call")
+    # Answer is the right-hand button.
+    tap(W * 0.74, 8 + 32 + 10 + 48 + 12 + 21)
+    time.sleep(1)
+    check("answer reaches the phone app", "answered" in fake_log())
+    fake("clear")
+    fake("end")
+
+    sh(f"am start -n {NEW['package']}/.SettingsActivity")
+    time.sleep(3)
+    shot("08-settings")
+    check("the settings screen has a try-it button", press_text("Message"))
+    time.sleep(1.2)
+    shot("09-message")
+    swipe(200, 600, 200, 200)
+    for i in range(6):
+        if press_text("Notifications"):
+            break
+        swipe(200, 700, 200, 350, 400)
+        time.sleep(1)
+    shot("10-settings-more")
+    sh("input keyevent HOME")
+    time.sleep(1)
+    fake("message", 1.8)
+    check("messages open once turned on", island_height() > 300)
+    shot("11-real-message")
+    # The row of buttons is under two lines of text.
+    tap(W / 2, 8 + 32 + 10 + 60 + 34)
+    time.sleep(2.5)
+    sh("input text On%smy%sway")
+    time.sleep(1)
+    shot("12-reply")
+    sh("input keyevent ENTER")
+    time.sleep(1.5)
+    check("the reply arrives", "reply: On my way" in fake_log())
+    fake("clear")
+
+    sh("input keyevent SLEEP")
+    time.sleep(2)
+    sh("input keyevent WAKEUP")
+    time.sleep(2)
+    shot("13-lock-screen")
+    sh("wm dismiss-keyguard")
+    sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1")
+    time.sleep(3)
+    shot("14-landscape")
+    sh("settings put system user_rotation 0")
+    time.sleep(2)
+    crashes = [l for l in adb("logcat", "-d", "-b", "crash").splitlines() if "mazedev.island2" in l]
+    check("no crashes", not crashes)
+    for l in crashes[:5]:
+        say("     " + l)
+    disable(NEW)
+
+
+def compare():
+    for name, app in (("Rust", NEW), ("Kotlin", OLD)):
+        if app is OLD and not os.path.exists("old.apk"):
+            continue
+        say(f"{name} version, {os.path.getsize('MazeIsland2.apk' if app is NEW else 'old.apk') / 1e6:.2f} MB download")
+        fake("end")
+        sh("input keyevent HOME")
+        enable(app)
+        time.sleep(6)
+        measure(app, "nothing showing")
+        fake("song", 4)
+        shot(f"compare-{name.lower()}")
+        measure(app, "song playing   ")
+        before = cpu_ms(app)
+        for _ in range(10):
+            tap(W / 2, 24)
+            time.sleep(1)
+            tap(W / 2, 800)
+            time.sleep(1)
+        say(f"     opening and closing it: {(cpu_ms(app) - before) / 10:.0f} ms of CPU each time")
+        fake("end")
+        disable(app)
+
+
+for apk in ("MazeIsland2.apk", "fake.apk", "old.apk"):
+    if os.path.exists(apk):
+        print(apk, adb("install", "-g", "-r", apk).strip())
+sh("input keyevent WAKEUP; wm dismiss-keyguard; svc power stayon true")
+try:
+    functions()
+    compare()
+finally:
+    with open("shots/report.txt", "w") as f:
+        f.write("\n".join(report) + "\n")
+    with open("shots/log.txt", "w") as f:
+        f.write(adb("logcat", "-d", "-t", "4000", "*:W"))
+sys.exit(bool(failed))

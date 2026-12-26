@@ -1,0 +1,183 @@
+package com.mazedev.island2;
+
+import android.accessibilityservice.AccessibilityService;
+import android.app.KeyguardManager;
+import android.content.Intent;
+import android.content.res.Configuration;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.graphics.Region;
+import android.os.Build;
+import android.view.AttachedSurfaceControl;
+import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.WindowManager;
+import android.view.WindowManager.LayoutParams;
+import android.view.accessibility.AccessibilityEvent;
+
+/** Owns the island's window. Accessibility is the only kind of overlay Android lets sit above the status bar. */
+public final class IslandService extends AccessibilityService implements IslandView.Host {
+    IslandView view;
+    private Phone phone;
+    private WindowManager windows;
+    private LayoutParams params;
+    private final Region region = new Region();
+    private float density;
+
+    @Override
+    protected void onServiceConnected() {
+        remove();
+        density = getResources().getDisplayMetrics().density;
+        windows = getSystemService(WindowManager.class);
+        view = new IslandView(this, this);
+        params = new LayoutParams(LayoutParams.MATCH_PARENT, 1, LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                LayoutParams.FLAG_NOT_FOCUSABLE | LayoutParams.FLAG_NOT_TOUCH_MODAL | LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                        | LayoutParams.FLAG_LAYOUT_NO_LIMITS | LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+                        | LayoutParams.FLAG_HARDWARE_ACCELERATED,
+                PixelFormat.TRANSLUCENT);
+        params.gravity = Gravity.TOP | Gravity.LEFT;
+        params.layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        params.setFitInsetsTypes(0);
+        params.setTitle("Maze Island");
+        params.windowAnimations = 0;
+        windows.addView(view, params);
+
+        Hub.island = this;
+        sendScreen();
+        Prefs.sendAll(this);
+        phone = new Phone(this);
+        phone.start();
+        Apps.send(this);
+        if (Hub.notify != null) Hub.notify.sendAll();
+    }
+
+    private void sendScreen() {
+        Rect bounds = windows.getMaximumWindowMetrics().getBounds();
+        view.event(Native.SCREEN, "", bounds.width() / density);
+        view.event(Native.STATE, "", Native.LANDSCAPE, bounds.width() > bounds.height() && Math.min(bounds.width(), bounds.height()) < 600 * density ? 1 : 0);
+        boolean locked = getSystemService(KeyguardManager.class).isKeyguardLocked();
+        view.event(Native.STATE, "", Native.LOCKED, locked ? 1 : 0);
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        if (view == null) return;
+        if (config.densityDpi != Math.round(density * 160)) onServiceConnected();
+        else sendScreen();
+    }
+
+    @Override
+    public boolean onUnbind(Intent intent) {
+        remove();
+        return false;
+    }
+
+    @Override
+    public void onDestroy() {
+        remove();
+        super.onDestroy();
+    }
+
+    private void remove() {
+        if (view == null) return;
+        phone.stop();
+        view.release();
+        windows.removeViewImmediate(view);
+        view = null;
+        if (Hub.island == this) Hub.island = null;
+    }
+
+    // The service only exists for its window and global actions; it never looks at other apps.
+    @Override
+    public void onAccessibilityEvent(AccessibilityEvent event) {}
+
+    @Override
+    public void onInterrupt() {}
+
+    // ---- window ----
+
+    /**
+     * The window spans the screen's width, so growing it never moves what's drawn, and only its height changes. Touches
+     * beside the island fall through to the app below. Android 11 and 12 can't do that, so there the window is as narrow
+     * as the pill until it opens.
+     */
+    @Override
+    public void place(float height, float left, float top, float right, float bottom, boolean typing) {
+        boolean changed = false;
+        int h = Math.round(height * density);
+        if (params.height != h) {
+            params.height = h;
+            changed = true;
+        }
+        int flags = typing ? params.flags & ~LayoutParams.FLAG_NOT_FOCUSABLE : params.flags | LayoutParams.FLAG_NOT_FOCUSABLE;
+        if (params.flags != flags) {
+            params.flags = flags;
+            changed = true;
+        }
+        if (Build.VERSION.SDK_INT < 33) {
+            boolean small = height < 200;
+            int x = small ? Math.round(left * density) : 0;
+            int w = small ? Math.max(1, Math.round((right - left) * density)) : LayoutParams.MATCH_PARENT;
+            if (params.x != x || params.width != w) {
+                params.x = x;
+                params.width = w;
+                view.originX = x / density;
+                view.invalidate();
+                changed = true;
+            }
+        }
+        if (changed) windows.updateViewLayout(view, params);
+        if (Build.VERSION.SDK_INT >= 33) {
+            int l = (int) (left * density), t = (int) (top * density), r = (int) (right * density), b = (int) (bottom * density);
+            Rect old = region.getBounds();
+            if (changed || old.left != l || old.top != t || old.right != r || old.bottom != b) {
+                AttachedSurfaceControl surface = view.getRootSurfaceControl();
+                if (surface != null) {
+                    // An empty region would mean "everything", so a hidden island keeps one pixel off screen.
+                    if (r <= l || b <= t) region.set(-1, -1, 0, 0);
+                    else region.set(l, t, r, b);
+                    surface.setTouchableRegion(region);
+                }
+            }
+        }
+    }
+
+    // ---- actions ----
+
+    @Override
+    public void act(int code, int key, float value) {
+        switch (code) {
+            case Native.DO_HAPTIC:
+                view.performHapticFeedback(key == 0 ? HapticFeedbackConstants.CLOCK_TICK : HapticFeedbackConstants.CONTEXT_CLICK);
+                break;
+            case Native.DO_GESTURE:
+                gesture(key);
+                break;
+            case Native.DO_SETTINGS:
+                startActivity(new Intent(this, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                break;
+            case Native.DO_APP:
+                Apps.open(this, key);
+                break;
+            case Native.DO_NOTE_SEND:
+                String text = view.takeReply();
+                if (Hub.notify != null && !text.isEmpty()) Hub.notify.reply(key, text);
+                break;
+            default:
+                if (code >= Native.DO_BRIGHTNESS && code <= Native.DO_ROTATE) phone.set(code, value);
+                else if (key < 0) Demo.act(code, key);
+                else if (Hub.notify != null) Hub.notify.act(code, key, value);
+        }
+    }
+
+    private void gesture(int which) {
+        if (which == 2) {
+            performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT);
+        } else if (which == 3) {
+            performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
+        } else if (which == 4) {
+            Apps.start(this, new Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA));
+        }
+    }
+}

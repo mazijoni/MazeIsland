@@ -1,0 +1,13 @@
+[package]
+name = "maze-jni"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "maze"
+crate-type = ["cdylib"]
+
+[dependencies]
+maze-core = { path = "../core" }
+jni-sys = "=0.3.0"

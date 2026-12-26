@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Maze Island 2</string>
+    <string name="service_description">Shows the island around the camera, above the status bar. It can\'t read what\'s on your screen.</string>
+
+    <string name="charging">Charging</string>
+    <string name="low_battery">Low battery</string>
+    <string name="dnd">Do Not Disturb</string>
+    <string name="silent">Silent</string>
+    <string name="vibrate">Vibrate</string>
+    <string name="sound_on">Sound on</string>
+    <string name="headphones">Headphones</string>
+    <string name="decline">Decline</string>
+    <string name="answer">Answer</string>
+    <string name="hang_up">Hang up</string>
+    <string name="stop">Stop</string>
+    <string name="reply_hint">Reply</string>
+    <string name="hidden_message">New notification</string>
+
+    <string name="on">On</string>
+    <string name="turn_on">Turn on</string>
+    <string name="turn_on_first">Turn on the island first</string>
+    <string name="perm_island">Island</string>
+    <string name="perm_island_hint">Turn on Maze Island 2 under Accessibility. Without it there\'s no island.</string>
+    <string name="perm_notify">Music, timers and calls</string>
+    <string name="perm_notify_hint">Needs notification access.</string>
+    <string name="perm_write">Brightness and rotation</string>
+    <string name="perm_write_hint">Needs permission to change system settings.</string>
+    <string name="perm_quiet">Do Not Disturb and silent mode</string>
+    <string name="perm_quiet_hint">Needs Do Not Disturb access.</string>
+
+    <string name="try_it">Try it</string>
+    <string name="try_song">Song</string>
+    <string name="try_timer">Timer</string>
+    <string name="try_message">Message</string>
+    <string name="try_open">Open</string>
+    <string name="demo_song">Night Drive</string>
+    <string name="demo_timer">Timer</string>
+    <string name="demo_message">Are you on tonight? We finally got the airship to fly.</string>
+
+    <string name="shortcuts">App shortcuts</string>
+    <string name="pick_apps">Choose apps</string>
+    <string name="pick_apps_hint">Shown under the quick controls.</string>
+    <string name="pick_apps_max">%d apps at most</string>
+    <string name="reset">Reset everything above</string>
+</resources>

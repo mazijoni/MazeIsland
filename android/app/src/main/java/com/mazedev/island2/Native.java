@@ -1,0 +1,51 @@
+package com.mazedev.island2;
+
+/** The Rust engine. Numbers here match crates/core/src/model.rs. Everything but {@link #art} runs on the main thread. */
+final class Native {
+    static {
+        System.loadLibrary("maze");
+    }
+
+    static native long create();
+
+    static native void destroy(long engine);
+
+    static native void event(long engine, double now, int kind, String text, double[] nums);
+
+    static native void touch(long engine, double now, int action, float x, float y);
+
+    /** Fills {@code out} with the next display list and returns its length, or the size it needs as a negative number. */
+    static native int frame(long engine, double now, int[] out);
+
+    static native int read(long engine, int[] out);
+
+    static native String schema();
+
+    /** Blurs the pixels in place and returns the picture's accent colour. */
+    static native int art(int[] pixels, int width, int height);
+
+    // Events in.
+    static final int SCREEN = 0, SETTING = 1, STATE = 2, CLOCK = 3, MEDIA = 4, MEDIA_GONE = 5, ACTIVITY = 6,
+            ACTIVITY_GONE = 7, NOTE = 8, NOTE_GONE = 9, ALERT = 10, APPS = 11, CLOSE = 12, OPEN = 13;
+
+    // First number of STATE.
+    static final int BRIGHTNESS = 0, VOLUME = 1, TORCH = 2, TORCH_DIMS = 3, DND = 4, RINGER = 5, ROTATE = 6,
+            BATTERY = 7, CHARGING = 8, SCREEN_ON = 9, LOCKED = 10, LANDSCAPE = 11;
+
+    // First number of ALERT.
+    static final int ALERT_CHARGING = 0, ALERT_LOW = 1, ALERT_RINGER = 2, ALERT_DND = 3, ALERT_HEADPHONES = 4;
+
+    // Second number of ACTIVITY.
+    static final int TIMER = 0, STOPWATCH = 1, CALL = 2, RINGING = 3, NAVIGATION = 4, PROGRESS = 5;
+
+    // Actions out.
+    static final int DO_MEDIA_TOGGLE = 1, DO_MEDIA_NEXT = 2, DO_MEDIA_PREV = 3, DO_MEDIA_SEEK = 4, DO_MEDIA_OPEN = 5,
+            DO_ACTIVITY_OPEN = 6, DO_ACTIVITY_ACTION = 7, DO_NOTE_OPEN = 8, DO_NOTE_ACTION = 9, DO_NOTE_SEND = 10,
+            DO_NOTE_DISMISS = 11, DO_BRIGHTNESS = 12, DO_VOLUME = 13, DO_TORCH = 14, DO_DND = 15, DO_RINGER = 16,
+            DO_ROTATE = 17, DO_APP = 18, DO_SETTINGS = 19, DO_GESTURE = 20, DO_HAPTIC = 21;
+
+    /** Joins the texts of one event. */
+    static final String SEP = "\u001f";
+
+    private Native() {}
+}
