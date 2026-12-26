@@ -153,19 +153,10 @@ def functions():
     time.sleep(1)
     check("a swipe on the pill skips back", "previous" in fake_log())
 
-    adb("logcat", "-c")  # TEMP
-    swipe(W / 2, 24, W / 2, 120)  # TEMP
-    time.sleep(1.5)  # TEMP
-    say(f"TEMP plain pull {island_height()}\n" + adb("logcat", "-d", "-s", "MazeTouch:I"))  # TEMP
-    say(sh("dumpsys input | grep -iE 'Maze Island|monitor'"))  # TEMP
-    tap(W / 2, 800)  # TEMP
-    time.sleep(1)  # TEMP
-    adb("logcat", "-c")  # TEMP
     fake("timer")
     shot("04-timer-and-song")
     swipe(W / 2, 24, W / 2, 120)
     time.sleep(1.2)
-    say("TEMP timer pull\n" + adb("logcat", "-d", "-s", "MazeTouch:I"))  # TEMP
     check("pulling the pill down opens it", island_height() > 300)
     shot("05-timer-card")
     swipe(300, 80, 100, 80)

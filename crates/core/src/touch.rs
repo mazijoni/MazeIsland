@@ -100,10 +100,12 @@ impl Island {
                 self.released();
                 self.let_go();
             }
-            CANCEL => {
-                // Android watches the top edge for its own swipe and takes the touch away partway through one.
+            CANCEL if self.touch.down => {
+                // Android watches the top edge for its own swipe and takes the touch away partway through one. It may
+                // not report any movement first, only where the finger was in the end.
+                self.touch.at = (x, y);
                 let (dx, dy) = self.touch.travelled();
-                if self.touch.moved && dy > SLOP && dy > dx.abs() {
+                if dy > SLOP && dy > dx.abs() {
                     self.pull_open();
                 }
                 self.let_go();

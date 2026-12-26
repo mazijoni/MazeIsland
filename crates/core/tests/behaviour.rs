@@ -275,7 +275,6 @@ fn swiping_down_opens_even_when_android_takes_the_gesture() {
     // Android watches the top edge too, and may cancel the touch halfway.
     p.island.touch(p.now, DOWN, MID, PILL_Y);
     p.run(16.0);
-    p.island.touch(p.now, MOVE, MID, PILL_Y + 40.0);
     p.island.touch(p.now, CANCEL, MID, PILL_Y + 40.0);
     p.run(700.0);
     assert!(p.open());

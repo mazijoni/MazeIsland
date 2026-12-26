@@ -134,15 +134,23 @@ public final class IslandService extends AccessibilityService implements IslandV
         if (Build.VERSION.SDK_INT >= 33 && !hidden) {
             int l = (int) (left * density), t = (int) (top * density), r = (int) (right * density), b = (int) (bottom * density);
             Rect old = region.getBounds();
-            if (changed || old.left != l || old.top != t || old.right != r || old.bottom != b) {
-                AttachedSurfaceControl surface = view.getRootSurfaceControl();
-                if (surface != null) {
-                    region.set(l, t, r, b);
-                    surface.setTouchableRegion(region);
-                }
+            if (old.left != l || old.top != t || old.right != r || old.bottom != b) {
+                region.set(l, t, r, b);
+                sendRegion.run();
+            }
+            if (changed) {
+                // Android clips the area to the window it knew at that moment, so repeat it once the new size is in place.
+                Hub.MAIN.removeCallbacks(sendRegion);
+                Hub.MAIN.postDelayed(sendRegion, 300);
             }
         }
     }
+
+    private final Runnable sendRegion = () -> {
+        if (view == null || Build.VERSION.SDK_INT < 33) return;
+        AttachedSurfaceControl surface = view.getRootSurfaceControl();
+        if (surface != null) surface.setTouchableRegion(region);
+    };
 
     // ---- actions ----
 
