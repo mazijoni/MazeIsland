@@ -52,8 +52,9 @@ final class Site {
         Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
         int hue = Math.floorMod(String.valueOf(Uri.parse(url).getHost()).hashCode() * 47, 360);
-        c.drawColor(Color.HSVToColor(new float[]{hue, 0.62f, 0.72f}));
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(Color.HSVToColor(new float[]{hue, 0.62f, 0.72f}));
+        c.drawCircle(size / 2f, size / 2f, size / 2f, p);
         p.setColor(Color.WHITE);
         p.setTextAlign(Paint.Align.CENTER);
         p.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));

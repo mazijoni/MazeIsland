@@ -11,6 +11,14 @@ os.makedirs("shots", exist_ok=True)
 report, failed = [], []
 
 
+def alive(where):
+    """Stops at once when the emulator itself has died, instead of failing everything after it."""
+    r = subprocess.run(["adb", "shell", "echo up"], capture_output=True, text=True, timeout=60)
+    if "up" not in r.stdout:
+        say(f"FAIL the emulator died: {where}")
+        raise SystemExit(1)
+
+
 def adb(*args, ok=True):
     r = subprocess.run(["adb", *args], capture_output=True, text=True, timeout=180)
     if ok and r.returncode:
@@ -315,6 +323,7 @@ def low_battery():
     check("quiet at 21%", island_height() < 100)
     sh("dumpsys battery set level 20")
     time.sleep(3)
+    alive("at 20%")
     check("warns at 20%", island_height() > 300)
     shot("23-battery-20")
     time.sleep(9)
@@ -414,7 +423,26 @@ for apk in ("MazeIsland2.apk", "fake.apk", "old.apk"):
     if os.path.exists(apk):
         print(apk, adb("install", "-g", "-r", apk).strip())
 sh("input keyevent WAKEUP; wm dismiss-keyguard; svc power stayon true")
+def split():  # TEMP
+    sh("dumpsys battery unplug; dumpsys battery set level 21"); time.sleep(2)  # TEMP
+    sh("dumpsys battery set level 20"); time.sleep(6)  # TEMP
+    alive("battery level alone"); say("TEMP level alone is fine")  # TEMP
+    shot("t1")  # TEMP
+    sh("dumpsys battery reset"); time.sleep(2)  # TEMP
+    enable(NEW)  # TEMP
+    sh(f"am start -n {NEW['package']}/.SettingsActivity"); time.sleep(4)  # TEMP
+    say(f"TEMP pressed {press_text('Battery')}"); time.sleep(3)  # TEMP
+    alive("drawing the fade"); say("TEMP the fade is fine")  # TEMP
+    shot("t2"); time.sleep(9)  # TEMP
+    sh("input keyevent HOME"); time.sleep(2)  # TEMP
+    sh("dumpsys battery unplug; dumpsys battery set level 21"); time.sleep(2)  # TEMP
+    sh("dumpsys battery set level 20"); time.sleep(4)  # TEMP
+    alive("both"); say("TEMP both are fine"); shot("t3")  # TEMP
+    sh("dumpsys battery reset"); disable(NEW)  # TEMP
+
+
 try:
+    split()  # TEMP
     functions()
     compare()
 finally:
