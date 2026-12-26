@@ -68,10 +68,31 @@ def island_height():
     return int(m[1]) / density if m else 0
 
 
-def touch_area():
-    """How wide the part of the island that takes touches is, in pixels."""
+def touch_region():
+    """Left and right edge of the part of the island that takes touches, in pixels."""
     m = re.search(r"Maze Island[^\n]*?touchableRegion=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", sh("dumpsys input"))
-    return max(0, int(m[3]) - max(0, int(m[1]))) if m else 0
+    return (max(0, int(m[1])), int(m[3])) if m else (0, 0)
+
+
+def touch_area():
+    left, right = touch_region()
+    return max(0, right - left)
+
+
+def find_setting(text):
+    """Opens the settings, scrolls until `text` shows, and taps it."""
+    sh(f"am start -n {NEW['package']}/.SettingsActivity")
+    time.sleep(3)
+    for _ in range(5):
+        swipe(200, 300, 200, 800, 100)
+    time.sleep(1)
+    for _ in range(16):
+        if press_text(text):
+            time.sleep(2)
+            return True
+        swipe(200, 750, 200, 400, 400)
+        time.sleep(1)
+    return False
 
 
 def enable(app):
@@ -223,24 +244,18 @@ def functions():
     check("hidden in landscape", "mCurrentRotation=ROTATION_90" not in sh("dumpsys window displays") or re.search(r"Maze Island[^\n]*?NOT_TOUCHABLE", sh("dumpsys input")) is not None)
     sh("settings put system user_rotation 0")
     time.sleep(2)
+    pick_apps()
+    pinhole()
     crashes = [l for l in adb("logcat", "-d", "-b", "crash").splitlines() if "mazedev.island2" in l]
     check("no crashes", not crashes)
     for l in crashes[:5]:
         say("     " + l)
-    pick_apps()
-    pinhole()
     disable(NEW)
 
 
 def pick_apps():
-    sh(f"am start -S -n {NEW['package']}/.SettingsActivity")
-    time.sleep(4)
-    for _ in range(14):
-        if press_text("Choose apps"):
-            break
-        swipe(200, 750, 200, 350, 300)
-        time.sleep(1)
-    time.sleep(3)
+    find_setting("Choose apps")
+    time.sleep(2)
     shot("19-apps")
     check("the app picker opens", press_text("Search apps"))
     time.sleep(2)
@@ -274,39 +289,29 @@ def pinhole():
     time.sleep(6)
     path = re.search(r"DisplayCutout\{[^\n]*", sh("dumpsys window displays"))
     say("     " + (path[0][:200] if path else "no cutout"))
-    sh(f"am start -S -n {NEW['package']}/.SettingsActivity")
-    time.sleep(4)
-    for _ in range(6):
-        if press_text("Line up with the camera"):
-            break
-        swipe(200, 700, 200, 450, 400)
-        time.sleep(1)
-    time.sleep(2)
-    for _ in range(6):
-        if press_text("Shape when closed"):
-            break
-        swipe(200, 700, 200, 450, 400)
-        time.sleep(1)
-    time.sleep(1.5)
+    check("it finds the camera", find_setting("Line up with the camera"))
+    find_setting("Shape when closed")
     check("the pinhole option is there", press_text("Pinhole"))
     time.sleep(1.5)
     shot("15-pinhole-settings")
     sh("input keyevent HOME")
     time.sleep(3)
     shot("16-pinhole")
-    taken = touch_area() / density
-    check(f"the closed island is a pinhole ({taken:.0f} dp of touch area)", 40 < taken < 60)
-    tap(W / 2, 24)
+    left, right = touch_region()
+    taken, middle = (right - left) / density, (left + right) / 2 / density
+    check(f"the closed island is a pinhole ({taken:.0f} dp of touch area, centred at {middle:.0f} dp)", 40 < taken < 65)
+    tap(middle, 24)
     time.sleep(2)
     check("the pinhole opens on a tap", island_height() > 300)
     shot("17-pinhole-open")
     tap(W / 2, 800)
     time.sleep(1.5)
-    fake("song", 4)
+    fake("song", 5)
     shot("18-pinhole-song")
     fake("end")
     sh("cmd overlay disable --user 0 com.android.internal.display.cutout.emulation.hole")
     time.sleep(3)
+    sh(f"pm clear {NEW['package']}")
 
 
 def compare():

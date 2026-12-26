@@ -168,6 +168,8 @@ public final class AppsActivity extends Activity {
                 return;
             }
             chosen.add(app);
+            // Ready to look for the next one.
+            if (search.length() > 0) search.setText("");
         }
         save();
     }
