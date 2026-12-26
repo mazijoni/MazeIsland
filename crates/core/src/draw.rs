@@ -198,6 +198,15 @@ impl Island {
             {
                 p.list.image(m.backdrop, body, radius);
                 p.list.rect(body, radius, 0x7000_0000);
+                // The picture melts into the camera instead of ending at it with a hard edge.
+                let (cx, cy) = self.camera();
+                let edge = self.settings.get(Set::hole) / 2.0 + 2.0;
+                // Two layers: a wide, faint one so it starts unnoticed, and a small one that ends in solid black.
+                let full = p.list.alpha;
+                p.list.alpha = full * 0.6;
+                p.list.glow(cx, cy, 230.0, 120.0, 0.0);
+                p.list.alpha = full;
+                p.list.glow(cx, cy, edge * 3.6, edge * 2.9, 1.0 / 2.9);
             }
             p.list.save();
             p.list.transform(dx, 0.0, scale, x, y);

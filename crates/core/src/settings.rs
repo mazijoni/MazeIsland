@@ -51,7 +51,7 @@ settings! {
     "Closed" {
         closed "Shape when closed" "Pinhole hides the island over the camera until there's music, a timer or a call. Always pinhole waits for your tap." Kind::Choice(&["Pill", "Pinhole", "Always pinhole"]) => 0.0;
         hole "Pinhole size" "" slide(14.0, 48.0, 1.0, "") => 26.0;
-        blend "Fade the area around the camera" "Darkens softly toward the pinhole, so the camera blends in." Kind::Toggle => 1.0;
+        blend "Fade the area around the camera" "A soft shadow around the closed pinhole. The music player always blends in." Kind::Toggle => 0.0;
     }
     "Look" {
         idle_pill "Show when nothing is happening" "Off hides it until there's something to show." Kind::Toggle => 1.0;

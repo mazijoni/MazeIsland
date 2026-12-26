@@ -136,6 +136,11 @@ fn main() {
     }
     scene("idle", |r| r.run(500.));
     scene("pinhole", |r| {
+        r.ev(
+            ev::SETTING,
+            "",
+            &[maze_core::settings::Set::blend as usize as f64, 1.],
+        );
         let closed = maze_core::settings::Set::closed as usize as f64;
         r.ev(ev::SETTING, "", &[closed, 1.]);
         r.run(800.)

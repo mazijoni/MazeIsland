@@ -578,6 +578,28 @@ fn battery_saver_rests_the_equalizer() {
     assert!(p.frames - before <= 2);
 }
 
+#[test]
+fn the_album_picture_fades_out_at_the_camera() {
+    let mut p = Phone::new();
+    p.set(Set::offset_x, 30.0);
+    p.song(1, true);
+    p.event(ev::OPEN, "", &[]);
+    p.run(1200.0);
+    // Glow: x y radius_x radius_y core alpha, right after the picture and its dimming.
+    let glow = |p: &Phone| {
+        (p.out[0] as usize..p.out.len() - 6).find(|&i| {
+            p.out[i] == 11 && p.out[i + 5] != 0 && f32::from_bits(p.out[i + 1] as u32) == MID + 30.0
+        })
+    };
+    let at = glow(&p).expect("a fade centred on the camera");
+    let [y, ry, core] = [2, 4, 5].map(|n| f32::from_bits(p.out[at + n] as u32));
+    assert_eq!(y, PILL_Y);
+    assert!(ry * core >= 13.0, "solid black past the edge of the hole");
+    p.set(Set::backdrop, 0.0);
+    p.run(500.0);
+    assert!(glow(&p).is_none(), "nothing to blend on plain black");
+}
+
 /// Thirty thousand random events and touches, including nonsense values.
 #[test]
 fn survives_random_input() {
