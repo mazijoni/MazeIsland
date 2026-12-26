@@ -44,7 +44,7 @@ final class Spotify {
 
     static boolean isLink(String url) {
         String host = String.valueOf(Uri.parse(url).getHost());
-        return url.startsWith("spotify:") || host.endsWith("spotify.com") || host.equals("spotify.link");
+        return url.startsWith("spotify:") || host.equals("open.spotify.com") || host.equals("spotify.link");
     }
 
     static List<Item> items(Context c) {

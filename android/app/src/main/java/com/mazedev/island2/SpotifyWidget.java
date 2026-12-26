@@ -63,6 +63,7 @@ public final class SpotifyWidget extends AppWidgetProvider {
     private static final String ID = "id";
     private static final int SEEK_PARTS = 12;
     private static final int[] SEEKS = {R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7, R.id.s8, R.id.s9, R.id.s10, R.id.s11};
+    private static final int[] STRIP = {R.id.p0, R.id.p1, R.id.p2, R.id.p3, R.id.p4};
     /** The bar is moved this often while a song plays and the screen is on. */
     private static final long TICK_MS = 4000;
 
@@ -172,7 +173,7 @@ public final class SpotifyWidget extends AppWidgetProvider {
         AppWidgetManager manager = AppWidgetManager.getInstance(c);
         for (int id : ids(c)) {
             SizeF size = size(manager, id);
-            manager.updateAppWidget(id, build(c, t, size, layout(size)));
+            manager.updateAppWidget(id, build(c, t, size, layout(c, size)));
         }
         Hub.MAIN.removeCallbacks(TICK);
         if (t.playing) Hub.MAIN.postDelayed(TICK, TICK_MS);
@@ -194,7 +195,7 @@ public final class SpotifyWidget extends AppWidgetProvider {
         AppWidgetManager manager = AppWidgetManager.getInstance(c);
         for (int id : ids(c)) {
             SizeF size = size(manager, id);
-            RemoteViews v = new RemoteViews(c.getPackageName(), layout(size));
+            RemoteViews v = new RemoteViews(c.getPackageName(), layout(c, size));
             bar(c, v, track, size);
             manager.partiallyUpdateAppWidget(id, v);
         }
@@ -252,11 +253,12 @@ public final class SpotifyWidget extends AppWidgetProvider {
         return new SizeF(w > 0 ? w : 300, h > 0 ? h : 150);
     }
 
-    private static int layout(SizeF s) {
+    private static int layout(Context c, SizeF s) {
         boolean narrow = s.getWidth() < 200;
         if (s.getHeight() < 100) return narrow ? R.layout.widget_tiny : R.layout.widget_row;
         if (narrow) return R.layout.widget_square;
-        return s.getHeight() < 250 || Build.VERSION.SDK_INT < 31 ? R.layout.widget_wide : R.layout.widget_tall;
+        if (s.getHeight() >= 250 && Build.VERSION.SDK_INT >= 31) return R.layout.widget_tall;
+        return s.getHeight() >= 196 && !Spotify.items(c).isEmpty() ? R.layout.widget_mid : R.layout.widget_wide;
     }
 
     private static RemoteViews build(Context c, Track t, SizeF size, int layout) {
@@ -267,7 +269,7 @@ public final class SpotifyWidget extends AppWidgetProvider {
         if (t.backdrop != null) v.setImageViewBitmap(R.id.backdrop, t.backdrop);
         else v.setImageViewResource(R.id.backdrop, R.drawable.widget_plain);
         if (layout == R.layout.widget_square && t.cover != null) v.setImageViewBitmap(R.id.backdrop, t.cover);
-        if (t.cover != null) v.setImageViewBitmap(R.id.cover, rounded(t.cover, layout == R.layout.widget_wide || layout == R.layout.widget_tall ? 0.09f : 0.14f));
+        if (t.cover != null) v.setImageViewBitmap(R.id.cover, rounded(t.cover, layout == R.layout.widget_tiny || layout == R.layout.widget_row ? 0.14f : 0.09f));
         else v.setImageViewResource(R.id.cover, R.drawable.widget_no_cover);
 
         v.setImageViewResource(R.id.play, t.playing ? R.drawable.ic_pause : R.drawable.ic_play);
@@ -295,6 +297,7 @@ public final class SpotifyWidget extends AppWidgetProvider {
             v.setOnClickPendingIntent(SEEKS[i], tap(c, SEEK, String.valueOf(part)));
         }
         bar(c, v, t, size);
+        if (layout == R.layout.widget_mid) strip(c, v);
         if (Build.VERSION.SDK_INT >= 31 && layout == R.layout.widget_tall) lists(c, v, t);
         return v;
     }
@@ -343,9 +346,10 @@ public final class SpotifyWidget extends AppWidgetProvider {
                 t.duration > 0 ? (float) (now / t.duration) : 0, t.playing, t.accent));
     }
 
+    /** Written like Android's own counting clock, which is next to it. */
     private static String clock(double ms) {
         long s = (long) (ms / 1000);
-        return s >= 3600 ? String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60);
+        return s >= 3600 ? String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String.format(Locale.ROOT, "%02d:%02d", s / 60, s % 60);
     }
 
     /** The same bar as in the island. */
@@ -383,6 +387,38 @@ public final class SpotifyWidget extends AppWidgetProvider {
 
     // ---- up next and playlists ----
 
+    /** The first few playlists in a row, and a plus after them while there's room. */
+    private static void strip(Context c, RemoteViews v) {
+        List<Spotify.Item> items = Spotify.items(c);
+        for (int i = 0; i < STRIP.length; i++) {
+            int id = STRIP[i];
+            v.setViewVisibility(id, i <= items.size() ? View.VISIBLE : View.INVISIBLE);
+            if (i == items.size()) {
+                v.setImageViewResource(id, R.drawable.ic_edit);
+                v.setViewPadding(id, 0, dp(c, 20), 0, dp(c, 20));
+                v.setContentDescription(id, c.getString(R.string.edit_playlists));
+                v.setOnClickPendingIntent(id, edit(c));
+            }
+            if (i >= items.size()) continue;
+            Spotify.Item item = items.get(i);
+            Bitmap cover = Spotify.cover(c, item.path);
+            if (cover != null) v.setImageViewBitmap(id, rounded(cover, 0.09f));
+            else v.setImageViewResource(id, R.drawable.widget_no_cover);
+            v.setViewPadding(id, 0, 0, 0, 0);
+            v.setContentDescription(id, item.title.isEmpty() ? c.getString(R.string.playlist) : item.title);
+            Intent play = new Intent(c, PlayActivity.class).setData(Uri.fromParts("maze", item.path, null)).putExtra(PlayActivity.PATH, item.path);
+            v.setOnClickPendingIntent(id, PendingIntent.getActivity(c, 0, play, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        }
+    }
+
+    private static int dp(Context c, int v) {
+        return Math.round(v * c.getResources().getDisplayMetrics().density);
+    }
+
+    private static PendingIntent edit(Context c) {
+        return PendingIntent.getActivity(c, 0, new Intent(c, SpotifyActivity.class), PendingIntent.FLAG_IMMUTABLE);
+    }
+
     @TargetApi(31)
     private static void lists(Context c, RemoteViews v, Track t) {
         List<MediaSession.QueueItem> next = new ArrayList<>();
@@ -400,7 +436,7 @@ public final class SpotifyWidget extends AppWidgetProvider {
         v.setTextColor(R.id.tab_lists, queue ? 0xFFFFFFFF : 0xFF000000);
         v.setOnClickPendingIntent(R.id.tab_queue, tap(c, TAB, "queue"));
         v.setOnClickPendingIntent(R.id.tab_lists, tap(c, TAB, "lists"));
-        PendingIntent edit = PendingIntent.getActivity(c, 0, new Intent(c, SpotifyActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent edit = edit(c);
         v.setOnClickPendingIntent(R.id.edit, edit);
         v.setOnClickPendingIntent(R.id.empty, edit);
 

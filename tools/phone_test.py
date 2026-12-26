@@ -180,12 +180,15 @@ def functions():
     check("a tap opens the player", island_height() > 300)
     time.sleep(1.5)
     shot("03-player")
+    reopen()
     tap(W / 2, 180)
     time.sleep(0.8)
     check("pause reaches the player", "pause" in fake_log())
+    reopen()
     tap(W / 2 + 76, 180)
     time.sleep(0.8)
     check("next reaches the player", "next" in fake_log())
+    reopen()
     tap(W / 2, 130)
     time.sleep(0.8)
     check("tapping the bar seeks to the middle", re.search(r"seek 10[4-9]", fake_log()) is not None)
@@ -295,6 +298,14 @@ twitch.tv discord.com netflix.com spotify.com steampowered.com itch.io github.co
 tiktok.com amazon.com modrinth.com curseforge.com patreon.com maze-development.com""".split()
 
 
+def reopen():
+    """It closes by itself after 8 s, which a slow emulator can use up between two steps."""
+    if island_height() < 200:
+        say("     (it had closed by itself, opening it again)")
+        tap(W / 2, 24)
+        time.sleep(1.5)
+
+
 def share(text):
     sh(f"am start -a android.intent.action.SEND -t text/plain -n {NEW['package']}/.ShareActivity --es android.intent.extra.TEXT '{text}'")
 
@@ -335,7 +346,11 @@ def site_icons():
     check(f"websites get their icons ({len(SITES) - len(without)} of {len(SITES)}, without: {' '.join(without)})", len(without) <= 5)
     sh(f"am start -n {NEW['package']}/.SettingsActivity")
     time.sleep(3)
-    press_text("Notes")
+    for _ in range(8):
+        if press("text", "Notes and websites") or press("text", "Notes"):
+            break
+        swipe(200, 700, 200, 300, 300)
+        time.sleep(1.2)
     time.sleep(2.5)
     press("text", "Websites")
     time.sleep(2)
@@ -377,6 +392,11 @@ def widget():
         seen = screen_text()
     check("the widget is on the home screen and shows the song", placed and "Night Drive" in seen and "Neon Harbor" in seen)
     fake_new()
+    press("content-desc", "Global Warming")
+    time.sleep(3)
+    check("a playlist cover under the player plays it", "uri spotify:album:4aawyAB9vmqN3uQ7FjRGTy" in fake_new())
+    fake("song", 3)
+    fake_new()
     press("content-desc", "Pause")
     time.sleep(1.5)
     check("pause on the widget works", "pause" in fake_new() and 'content-desc="Play"' in screen_text())
@@ -392,13 +412,13 @@ def widget():
     press("content-desc", "Shuffle")
     time.sleep(1)
     check("shuffle on the widget works", "custom TOGGLE_SHUFFLE" in fake_new())
-    bar = re.search(r'text="3:34"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', screen_text())
+    bar = re.search(r'text="03:34"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', screen_text())
     if bar:
         x1, y1, _, y2 = map(int, bar.groups())
         sh(f"input tap {x1 - round(50 * density)} {(y1 + y2) // 2}")
         time.sleep(1)
     log = fake_new()
-    check(f"tapping the widget's bar seeks ({log.strip()[-12:]})", re.search(r"seek 1[4-9]\d|seek 20\d", log) is not None)
+    check(f"tapping the widget's bar seeks ({log.strip()[-12:]})", re.search(r"seek 1[23]\d|seek 14\d", log) is not None)
 
     # Make it tall: hold it, let go, and pull the lower handle down.
     grow_widget()
@@ -430,7 +450,7 @@ def widget():
 
 
 def grow_widget():
-    m = re.search(r'text="3:34"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', screen_text())
+    m = re.search(r'text="03:34"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', screen_text())
     if not m:
         return
     x, y = int(m[1]) - round(60 * density), int(m[2]) - round(45 * density)

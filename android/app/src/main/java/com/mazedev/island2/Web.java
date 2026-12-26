@@ -40,6 +40,8 @@ final class Web {
     private static final long RETRY_MS = 5 * 60_000;
     /** Browsers all start like this, and many sites send a phone's icons only to something that looks like one. */
     private static final String AGENT = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36 MazeIsland/2";
+    /** Some sites give phones only a tiny icon, and have the good one on their page for computers. */
+    private static final String COMPUTER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 MazeIsland/2";
     static final ExecutorService NET = Executors.newFixedThreadPool(3, r -> new Thread(r, "web"));
     private static final Map<String, Long> tried = new HashMap<>();
     /** Screens that show icons, told when a new one arrives. */
@@ -91,18 +93,24 @@ final class Web {
                 URL front = new URL(home);
                 starts.add("https://" + front.getAuthority() + "/");
                 if (!front.getHost().startsWith("www.")) starts.add("https://www." + front.getAuthority() + "/");
-                for (String start : starts) {
-                    if (best != null || had && !title.isEmpty()) break;
+                List<String[]> tries = new ArrayList<>();
+                for (String start : starts) tries.add(new String[]{start, AGENT});
+                for (String start : starts) tries.add(new String[]{start, COMPUTER});
+                for (String[] one : tries) {
+                    String start = one[0];
+                    boolean enough = best != null && (best.getWidth() >= GOOD || one[1].equals(AGENT));
+                    if (had && !title.isEmpty()) break;
+                    if (enough) continue;
                     Set<String> places = new LinkedHashSet<>();
                     URL base = new URL(start);
-                    Response page = get(start, PAGE_LIMIT, true);
+                    Response page = get(start, PAGE_LIMIT, true, one[1]);
                     // Pages that say "not found" or "log in" usually still name their icons.
                     if (page.data.length > 0 && page.type.toLowerCase(Locale.ROOT).contains("html")) {
                         base = page.url;
                         String html = page.text();
-                        String[] found = Native.page(html).split("\n");
-                        if (title.isEmpty() && page.ok()) title = found[0];
-                        for (int i = 1; i < found.length; i++) add(places, base, found[i]);
+                        String[] says = Native.page(html).split("\n");
+                        if (title.isEmpty() && page.ok()) title = says[0];
+                        for (int i = 1; i < says.length; i++) add(places, base, says[i]);
                         String manifest = Native.link(html, "manifest");
                         if (!had && !manifest.isEmpty()) addManifest(places, base, manifest);
                     }
@@ -111,7 +119,8 @@ final class Web {
                             "/apple-touch-icon-precomposed.png"}) {
                         add(places, base, usual);
                     }
-                    best = best(places);
+                    Bitmap found = best(places);
+                    if (found != null && (best == null || found.getWidth() > best.getWidth())) best = found;
                 }
             } catch (IOException e) {
                 // Not an address this can do anything with.
@@ -215,6 +224,10 @@ final class Web {
      * when one of them goes through an unencrypted address, and some sites send you in circles until you keep their cookie.
      */
     static Response get(String url, int limit, boolean cut) {
+        return get(url, limit, cut, AGENT);
+    }
+
+    private static Response get(String url, int limit, boolean cut, String agent) {
         Response r = new Response();
         Map<String, String> cookies = new HashMap<>();
         try {
@@ -225,7 +238,7 @@ final class Web {
                 c.setInstanceFollowRedirects(false);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
-                c.setRequestProperty("User-Agent", AGENT);
+                c.setRequestProperty("User-Agent", agent);
                 c.setRequestProperty("Accept", "text/html,application/xhtml+xml,image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5");
                 c.setRequestProperty("Accept-Language", Locale.getDefault().toLanguageTag() + ",en;q=0.7");
                 StringBuilder jar = new StringBuilder();
