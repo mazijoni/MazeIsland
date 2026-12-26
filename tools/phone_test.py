@@ -157,6 +157,12 @@ def functions():
     # Several fresh starts: this has gone wrong only now and then.
     areas = []
     for _ in range(6):
+        # Right after booting, the first picture can take a while. It has to get there without any help.
+        began = time.time()
+        while not touch_area() and time.time() - began < 25:
+            time.sleep(1)
+        if time.time() - began > 2:
+            say(f"     the first picture took {time.time() - began:.0f} s longer")
         areas.append(touch_area())
         if not areas[-1]:
             say("     " + sh("dumpsys input | grep 'Maze Island'")[:700])
@@ -173,6 +179,7 @@ def functions():
     tap(W / 2, 24)
     time.sleep(1.5)
     check("a tap opens the player", island_height() > 300)
+    time.sleep(1.5)
     shot("03-player")
     tap(W / 2, 180)
     time.sleep(0.8)
