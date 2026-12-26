@@ -10,4 +10,5 @@ crate-type = ["cdylib"]
 
 [dependencies]
 maze-core = { path = "../core" }
+maze-pictures = { path = "../pictures" }
 jni-sys = "=0.3.0"

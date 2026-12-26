@@ -72,6 +72,8 @@ public final class SettingsActivity extends Activity {
 
         list.addView(row(getString(R.string.notes), getString(R.string.notes_hint), null, v -> startActivity(new Intent(this, NotesActivity.class))));
 
+        list.addView(row(getString(R.string.spotify_widget), getString(R.string.spotify_widget_hint), null, v -> startActivity(new Intent(this, SpotifyActivity.class))));
+
         section(getString(R.string.try_it));
         LinearLayout row = new LinearLayout(this);
         row.setPadding(dp(12), 0, dp(12), dp(8));

@@ -1,6 +1,6 @@
 //! State, events and the frame loop. Drawing is in `draw.rs`, gestures in `touch.rs`.
 
-use crate::anim::{Spring, Tune};
+use crate::anim::{Spring, Tune, lerp};
 use crate::list::{HEADER, List, Rect};
 use crate::model::*;
 use crate::settings::{Set, Settings};
@@ -85,7 +85,10 @@ pub struct Island {
     pub(crate) scene: Scene,
     pub(crate) previous: Scene,
     pub(crate) fade: f32,
-    pub(crate) slide: f32,
+    /// How far the open page is from its place while swiping between pages. Its neighbour is right beside it.
+    pub(crate) pager: Spring,
+    /// A swipe already put the pages where they are.
+    pub(crate) turned: bool,
 
     pub(crate) x: Spring,
     pub(crate) y: Spring,
@@ -153,7 +156,8 @@ impl Island {
             scene: Scene::Idle,
             previous: Scene::Idle,
             fade: 1.0,
-            slide: 0.0,
+            pager: rest,
+            turned: false,
             x: rest,
             y: rest,
             w: rest,
@@ -617,7 +621,14 @@ impl Island {
             self.y.target = (self.y.target + (self.pill() - h) / 2.0).max(0.0);
         }
         self.w.target = w;
-        self.h.target = h;
+        // Between two pages the card is between their heights as well.
+        self.h.target = match self.beside() {
+            Some(page) => {
+                let t = (self.pager.value.abs() / self.card_width()).min(1.0);
+                lerp(h, self.size(Scene::Open(page)).1, t)
+            }
+            None => h,
+        };
         self.radius.target = r;
         let room = self.x.target + w / 2.0 + 6.0 + h <= self.screen;
         let bubble = second.filter(|_| !self.scene.is_card() && self.scene != Scene::Alert && room);
@@ -658,6 +669,12 @@ impl Island {
         self.bubble.step(dt, shape);
         self.press.step(dt, Tune::new(0.22, 0.8));
         self.nudge.step(dt, Tune::new(0.35, 0.6));
+        let before = self.pager.value;
+        self.pager.step(dt, Tune::new(0.36, 1.0));
+        if self.pager.target == 0.0 && before * self.pager.value < 0.0 {
+            // A hard flick must not show a glimpse of the page on the other side.
+            self.pager.snap(0.0);
+        }
         self.shown.step(dt, Tune::new(0.3, 1.0));
         let low = self.scene == Scene::Battery;
         self.shade.target = if low { 100.0 } else { 0.0 };
@@ -689,6 +706,7 @@ impl Island {
                 &self.bubble,
                 &self.press,
                 &self.nudge,
+                &self.pager,
                 &self.shown,
                 &self.shade,
                 &self.soft,
@@ -720,16 +738,21 @@ impl Island {
             Scene::Open(p) => pages.iter().position(|q| *q == p),
             _ => None,
         };
-        self.slide = match (at(self.scene), at(target)) {
-            (Some(a), Some(b)) => {
-                if b > a {
-                    36.0
+        let turned = std::mem::take(&mut self.turned);
+        if let (Some(a), Some(b)) = (at(self.scene), at(target)) {
+            // From one page to another: they slide, whether swiped or picked with a dot.
+            if !turned {
+                self.pager.snap(if b > a {
+                    self.card_width()
                 } else {
-                    -36.0
-                }
+                    -self.card_width()
+                });
+                self.pager.target = 0.0;
             }
-            _ => 0.0,
-        };
+            (self.previous, self.scene, self.fade) = (self.scene, target, 1.0);
+            return;
+        }
+        self.pager.snap(0.0);
         // Interrupted halfway: keep the older scene as the outgoing one only while it's still the visible one.
         if self.fade > 0.5 {
             self.previous = self.scene;
@@ -737,6 +760,24 @@ impl Island {
         self.scene = target;
         self.fade = 0.0;
         self.nudge.target = 0.0;
+    }
+
+    /// The page that's partly in view next to the open one.
+    pub(crate) fn beside(&self) -> Option<Page> {
+        let Scene::Open(page) = self.scene else {
+            return None;
+        };
+        if self.pager.value == 0.0 {
+            return None;
+        }
+        let pages = self.pages();
+        let i = pages.iter().position(|p| *p == page)?;
+        let next = if self.pager.value < 0.0 {
+            i + 1
+        } else {
+            i.wrapping_sub(1)
+        };
+        pages.get(next).copied()
     }
 
     /// Milliseconds until something changes by itself, or -1 for "only when an event arrives".

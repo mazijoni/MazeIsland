@@ -203,8 +203,8 @@ final class Notes {
         for (int i = 0; i < n; i++) {
             Saved s = shown.get(i);
             Hub.event(Native.SITE, s.title + Native.SEP + s.host(), i, n, FIRST_PICTURE + i);
-            Web.wantIcon(context, s.url);
         }
+        wantIcons();
         int size = Math.round(32 * context.getResources().getDisplayMetrics().density);
         Hub.WORK.execute(() -> {
             Bitmap[] icons = new Bitmap[n];
@@ -213,6 +213,10 @@ final class Notes {
                 for (int i = 0; i < n; i++) Hub.picture(FIRST_PICTURE + i, icons[i]);
             });
         });
+    }
+
+    void wantIcons() {
+        for (Saved s : sites.subList(0, Math.min(ON_ISLAND, sites.size()))) Web.wantIcon(context, s.url);
     }
 
     // ---- file ----

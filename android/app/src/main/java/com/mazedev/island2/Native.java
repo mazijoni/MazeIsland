@@ -24,6 +24,18 @@ final class Native {
     /** A web page's title, then the addresses of its icons, best first, one per line. */
     static native String page(String html);
 
+    /** What a page says about itself for previews, such as {@code og:image}. */
+    static native String meta(String html, String name);
+
+    /** Where a page's {@code <link rel="...">} points. */
+    static native String link(String html, String rel);
+
+    /**
+     * Decodes SVG and old .ico files, which Android can't. Returns width, height and pixels, or 0, start and end of a PNG
+     * inside the data, or null.
+     */
+    static native int[] icon(byte[] data, int size);
+
     /** Blurs the pixels in place and returns the picture's accent colour. */
     static native int art(int[] pixels, int width, int height);
 

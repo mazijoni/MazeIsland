@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Only for the icons and titles of websites you add, see Web.java. -->
+    <!-- Only for the icons and titles of websites and playlists you add, see Web.java. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
@@ -11,6 +11,7 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <package android:name="com.spotify.music" />
     </queries>
 
     <application
@@ -48,6 +49,30 @@
             android:exported="false"
             android:label="@string/notes"
             android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".SpotifyActivity"
+            android:exported="false"
+            android:label="@string/spotify_widget" />
+
+        <activity
+            android:name=".PlayActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
+        <receiver
+            android:name=".SpotifyWidget"
+            android:exported="false"
+            android:label="@string/spotify_widget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/spotify_widget" />
+        </receiver>
 
         <activity
             android:name=".ShareActivity"

@@ -53,6 +53,13 @@ pub struct Touch {
     since: f64,
     moved: bool,
     long_done: bool,
+    /// Decided once, when the finger starts moving, so a slanted swipe doesn't flicker between two directions.
+    sideways: bool,
+    /// Where the pages were when the finger came down.
+    pager: f32,
+    /// Speed to the side, per second.
+    speed: f32,
+    moved_at: f64,
     hit: Option<(Rect, Hit)>,
     drag: Option<(Rect, Hit, f32)>,
     /// A single tap waiting to see whether a second one follows.
@@ -100,6 +107,8 @@ impl Island {
                     since: self.now,
                     hit,
                     tap,
+                    pager: self.pager.value,
+                    moved_at: self.now,
                     ..Touch::default()
                 };
                 self.press.target = if self.scene.is_card() { 0.0 } else { 10.0 };
@@ -140,6 +149,44 @@ impl Island {
         self.touch.long_done = true;
     }
 
+    /// The pages follow the finger. Past the first and last one they pull back.
+    fn drag_pages(&mut self, to: f32) {
+        self.pager.snap(to);
+        if to != 0.0 && self.beside().is_none() {
+            let width = self.card_width();
+            self.pager
+                .snap(to.signum() * width * 0.4 * (1.0 - 1.0 / (to.abs() / width + 1.0)));
+        }
+    }
+
+    /// Settles on the page the swipe was heading for.
+    fn drop_pages(&mut self) {
+        // A finger that stopped before letting go isn't flicking.
+        let speed = if self.now - self.touch.moved_at > 80.0 {
+            0.0
+        } else {
+            self.touch.speed.clamp(-4000.0, 4000.0)
+        };
+        let (at, width) = (self.pager.value, self.card_width());
+        let heading = at + speed * 0.15;
+        let next = self
+            .beside()
+            .filter(|_| heading.abs() > width * 0.35 && heading * at > 0.0);
+        let mut from = at;
+        if let Some(next) = next {
+            from -= at.signum() * width;
+            self.open_page(next);
+            self.turned = true;
+            self.haptic(false);
+        } else if self.beside().is_none() {
+            // Pulled past the end.
+            self.pager.target = 0.0;
+            return;
+        }
+        self.pager.release(from, speed);
+        self.pager.target = 0.0;
+    }
+
     fn let_go(&mut self) {
         self.touch = Touch {
             tap: self.touch.tap,
@@ -147,6 +194,7 @@ impl Island {
         };
         self.press.target = 0.0;
         self.nudge.target = 0.0;
+        self.pager.target = 0.0;
     }
 
     pub(crate) fn act(&mut self, code: i32, key: i32, value: f32) {
@@ -160,6 +208,16 @@ impl Island {
     }
 
     fn moved(&mut self, x: f32, y: f32) {
+        let passed = (self.now - self.touch.moved_at) as f32 / 1000.0;
+        if passed > 0.0 {
+            let speed = (x - self.touch.at.0) / passed;
+            self.touch.speed = if passed > 0.08 {
+                speed
+            } else {
+                0.5 * self.touch.speed + 0.5 * speed
+            };
+            self.touch.moved_at = self.now;
+        }
         self.touch.at = (x, y);
         let (dx, dy) = (x - self.touch.start.0, y - self.touch.start.1);
         if !self.touch.moved {
@@ -167,11 +225,17 @@ impl Island {
                 return;
             }
             self.touch.moved = true;
+            self.touch.sideways = dx.abs() > dy.abs();
             self.press.target = 0.0;
-            if dx.abs() > dy.abs() {
+            // Start from here, or the page would jump by the distance it took to notice the swipe.
+            if self.touch.sideways {
                 self.start_drag();
+                if self.touch.drag.is_none() {
+                    self.touch.start.0 = x - dx.signum();
+                }
             }
         }
+        let dx = x - self.touch.start.0;
         if let Some((r, hit, from)) = self.touch.drag {
             let v = (from + dx / r.w().max(1.0)).clamp(0.0, 1.0);
             match hit {
@@ -181,12 +245,14 @@ impl Island {
                 Hit::Seek(_) => self.touch.seek = Some(unlerp(r.l, r.r, x)),
                 _ => {}
             }
-        } else if dy > 2.0 * SLOP && dy > dx.abs() {
+        } else if !self.touch.sideways && dy > 2.0 * SLOP {
             self.pull_open();
-        } else if dx.abs() > dy.abs() && !self.touch.long_done {
+        } else if self.touch.sideways && !self.touch.long_done {
+            if matches!(self.scene, Scene::Open(_)) && !self.typing() {
+                return self.drag_pages(self.touch.pager + dx);
+            }
             self.nudge.snap(match self.scene {
                 Scene::Note(_) if !self.replying => dx,
-                Scene::Open(_) if !self.typing() => dx * 0.35,
                 Scene::Media(_) if self.settings.on(Set::swipe_skip) => {
                     (dx * 0.2).clamp(-14.0, 14.0)
                 }
@@ -241,17 +307,9 @@ impl Island {
         if !t.moved {
             return self.tapped();
         }
-        let sideways = dx.abs() > dy.abs();
+        let sideways = t.sideways;
         match self.scene {
-            Scene::Open(page) if sideways && dx.abs() > 36.0 && !self.typing() => {
-                let pages = self.pages();
-                let i = pages.iter().position(|p| *p == page).unwrap_or(0);
-                let next = if dx < 0.0 { i + 1 } else { i.wrapping_sub(1) };
-                if let Some(&p) = pages.get(next) {
-                    self.open_page(p);
-                    self.haptic(false);
-                }
-            }
+            Scene::Open(_) if sideways && !self.typing() => self.drop_pages(),
             Scene::Note(key) if sideways && dx.abs() > 60.0 && !self.replying => {
                 self.act(act::NOTE_DISMISS, key, 0.0);
                 self.notes.retain(|n| n.key != key);
@@ -261,7 +319,9 @@ impl Island {
             Scene::Open(_) | Scene::Note(_) | Scene::Battery if !sideways && dy < -22.0 => {
                 self.close()
             }
-            Scene::Media(key) if sideways && self.settings.on(Set::swipe_skip) => {
+            Scene::Media(key)
+                if sideways && dx.abs() > 12.0 && self.settings.on(Set::swipe_skip) =>
+            {
                 self.act(
                     if dx < 0.0 {
                         act::MEDIA_NEXT

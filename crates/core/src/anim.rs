@@ -37,6 +37,12 @@ impl Spring {
         *self = Spring::at(value);
     }
 
+    /// Lets go of something at `value` that's moving at `velocity` per second.
+    pub fn release(&mut self, value: f32, velocity: f32) {
+        self.value = value;
+        self.velocity = velocity;
+    }
+
     pub fn moving(&self) -> bool {
         self.value != self.target || self.velocity != 0.0
     }

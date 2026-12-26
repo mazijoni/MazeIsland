@@ -6,6 +6,7 @@ import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.RemoteInput;
+import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -55,7 +56,26 @@ public final class NotifyService extends NotificationListenerService {
         Hub.notify = this;
         if (media == null) media = new MediaWatcher(this);
         media.start(new ComponentName(this, NotifyService.class));
+        if (!listening) registerReceiver(screenOn, new IntentFilter(Intent.ACTION_SCREEN_ON));
+        listening = true;
+        SpotifyWidget.push(this, true);
         scan();
+    }
+
+    /** The widget's bar rests while the screen is off. */
+    private final BroadcastReceiver screenOn = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            SpotifyWidget.move(NotifyService.this);
+        }
+    };
+    private boolean listening;
+
+    @Override
+    public void onDestroy() {
+        if (listening) unregisterReceiver(screenOn);
+        listening = false;
+        super.onDestroy();
     }
 
     @Override
@@ -64,6 +84,10 @@ public final class NotifyService extends NotificationListenerService {
         media = null;
         for (String name : new ArrayList<>(entries.keySet())) remove(name);
         if (Hub.notify == this) Hub.notify = null;
+    }
+
+    MediaWatcher media() {
+        return media;
     }
 
     void sendAll() {

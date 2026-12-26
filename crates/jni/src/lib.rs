@@ -145,6 +145,78 @@ pub unsafe extern "system" fn Java_com_mazedev_island2_Native_page(
     }
 }
 
+/// What a page says about itself for previews, such as `og:image`. Empty when it doesn't.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_com_mazedev_island2_Native_meta(
+    env: Env,
+    _: jclass,
+    html: jstring,
+    name: jstring,
+) -> jstring {
+    unsafe {
+        let text: Vec<u16> = maze_core::web::meta(&string(env, html), &string(env, name))
+            .encode_utf16()
+            .collect();
+        jni!(env, NewString, text.as_ptr(), text.len() as jsize)
+    }
+}
+
+/// Where a page's `<link rel="...">` points, such as `manifest`.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_com_mazedev_island2_Native_link(
+    env: Env,
+    _: jclass,
+    html: jstring,
+    rel: jstring,
+) -> jstring {
+    unsafe {
+        let text: Vec<u16> = maze_core::web::link(&string(env, html), &string(env, rel))
+            .encode_utf16()
+            .collect();
+        jni!(env, NewString, text.as_ptr(), text.len() as jsize)
+    }
+}
+
+/// Decodes an icon Android can't. Returns `width, height, pixels...`, or `0, start, end` for a PNG inside the data, or null.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_com_mazedev_island2_Native_icon(
+    env: Env,
+    _: jclass,
+    data: jbyteArray,
+    size: jint,
+) -> jintArray {
+    use maze_pictures::{Icon, decode};
+    unsafe {
+        let len = jni!(env, GetArrayLength, data);
+        let mut bytes = vec![0i8; len as usize];
+        jni!(env, GetByteArrayRegion, data, 0, len, bytes.as_mut_ptr());
+        let bytes: Vec<u8> = bytes.into_iter().map(|b| b as u8).collect();
+        let found = std::panic::catch_unwind(|| decode(&bytes, size.clamp(16, 512) as u32))
+            .ok()
+            .flatten();
+        let out: Vec<i32> = match found {
+            None => return std::ptr::null_mut(),
+            Some(Icon::Png(r)) => vec![0, r.start as i32, r.end as i32],
+            Some(Icon::Picture(p)) => [p.width as i32, p.height as i32]
+                .into_iter()
+                .chain(p.pixels.into_iter().map(|c| c as i32))
+                .collect(),
+        };
+        let array = jni!(env, NewIntArray, out.len() as jsize);
+        if !array.is_null() {
+            jni!(
+                env,
+                SetIntArrayRegion,
+                array,
+                0,
+                out.len() as jsize,
+                out.as_ptr()
+            );
+        }
+        array
+    }
+}
+
 /// Blurs the pixels in place and returns the accent colour.
 #[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_mazedev_island2_Native_art(

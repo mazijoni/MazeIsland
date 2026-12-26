@@ -26,30 +26,74 @@ pub fn page(html: &str) -> String {
             .next()
             .unwrap_or("")
             .to_ascii_lowercase();
-        // Android can't draw SVG files, and data: addresses are never the good icon.
-        if href.is_empty()
-            || href.starts_with("data:")
-            || get("type").contains("svg")
-            || path.ends_with(".svg")
-        {
+        // data: addresses are never the good icon.
+        if href.is_empty() || href.starts_with("data:") {
             continue;
         }
+        let svg = get("type").contains("svg") || path.ends_with(".svg");
         let stated = get("sizes")
             .split(|c: char| !c.is_ascii_digit())
             .filter_map(|n| n.parse::<u32>().ok())
             .max();
         icons.push((
-            stated.unwrap_or(if apple { 180 } else { 32 }).min(1024),
+            stated
+                .unwrap_or(if svg {
+                    150
+                } else if apple {
+                    180
+                } else {
+                    32
+                })
+                .min(1024),
             href.replace('\n', ""),
         ));
     }
     icons.sort_by_key(|i| std::cmp::Reverse(i.0));
     let mut out = title(html, &lower);
-    for (_, href) in icons.iter().take(6) {
+    for (_, href) in icons.iter().take(8) {
         out.push('\n');
         out += &decode(href);
     }
     out
+}
+
+/// Where the first `<link rel="...">` of this kind points.
+pub fn link(html: &str, rel: &str) -> String {
+    let lower = html.to_ascii_lowercase();
+    let mut at = 0;
+    while let Some(start) = lower[at..].find("<link").map(|i| i + at + 5) {
+        let end = tag_end(&html[start..]) + start;
+        at = end;
+        let tag = attributes(&html[start..end]);
+        let get = |k: &str| {
+            tag.iter()
+                .find(|(n, _)| n == k)
+                .map_or("", |(_, v)| v.as_str())
+        };
+        if get("rel").eq_ignore_ascii_case(rel) {
+            return decode(get("href")).trim().to_string();
+        }
+    }
+    String::new()
+}
+
+/// The content of `<meta property="name">` or `<meta name="name">`.
+pub fn meta(html: &str, name: &str) -> String {
+    let lower = html.to_ascii_lowercase();
+    let mut at = 0;
+    while let Some(start) = lower[at..].find("<meta").map(|i| i + at + 5) {
+        let end = tag_end(&html[start..]) + start;
+        at = end;
+        let tag = attributes(&html[start..end]);
+        let get = |k: &str| tag.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str());
+        if get("property")
+            .or(get("name"))
+            .is_some_and(|n| n.eq_ignore_ascii_case(name))
+        {
+            return decode(get("content").unwrap_or("")).trim().to_string();
+        }
+    }
+    String::new()
 }
 
 fn title(html: &str, lower: &str) -> String {
@@ -178,9 +222,26 @@ mod tests {
                 "VG – Nyheter & sport",
                 "https://cdn.example/i-192.png?a=1&b=2",
                 "touch.png",
+                "/icon.svg",
                 "/favicon.ico"
             ]
         );
+    }
+
+    #[test]
+    fn reads_preview_information() {
+        let html = r#"<META content="https://i.example/a.jpg?x=1&amp;y=2" property="og:image"><meta name='description' content='Hei'>"#;
+        assert_eq!(
+            super::meta(html, "og:image"),
+            "https://i.example/a.jpg?x=1&y=2"
+        );
+        assert_eq!(super::meta(html, "description"), "Hei");
+        assert_eq!(super::meta(html, "og:title"), "");
+        assert_eq!(
+            super::link("<link href=/app.json rel=manifest>", "manifest"),
+            "/app.json"
+        );
+        assert_eq!(super::meta("<meta property=og:image", "og:image"), "");
     }
 
     #[test]

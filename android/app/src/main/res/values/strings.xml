@@ -59,6 +59,30 @@
     <string name="name_missing">Give it a name</string>
     <string name="more_for">More for %s</string>
 
+    <string name="spotify_widget">Spotify widget</string>
+    <string name="spotify_widget_hint">Put it on your home screen and choose its playlists.</string>
+    <string name="widget_description">What\'s playing, what\'s next, and your playlists</string>
+    <string name="widget_start">Tap play to start</string>
+    <string name="widget_no_access">Turn on notification access in Maze Island 2 so the widget can see your music.</string>
+    <string name="widget_no_playlists">Your playlists go here. In Spotify, open one, tap Share, then More, and pick Maze Island 2.</string>
+    <string name="add_widget">Add the widget to the home screen</string>
+    <string name="add_widget_by_hand">Hold your finger on the home screen, tap Widgets and find Maze Island 2</string>
+    <string name="playlists">Playlists</string>
+    <string name="playlist">Playlist</string>
+    <string name="playlists_how">In Spotify, open a playlist, album or artist, tap Share, then More, and pick Maze Island 2. Or paste a link here.</string>
+    <string name="add_playlist">+ Playlist link</string>
+    <string name="playlist_link">https://open.spotify.com/playlist/…</string>
+    <string name="playlist_wrong">That isn\'t a Spotify playlist, album or artist</string>
+    <string name="saved_playlist">Added to the Spotify widget</string>
+    <string name="edit_playlists">Edit playlists</string>
+    <string name="up_next">Up next</string>
+    <string name="open_spotify">Open Spotify</string>
+    <string name="demo_artist">Neon Harbor</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="next">Next</string>
+    <string name="previous">Previous</string>
+
     <string name="fit">Line up with the camera</string>
     <string name="fit_hint">Finds the camera hole and sets the sliders for you.</string>
     <string name="fit_failed">This phone doesn\'t say where its camera is. Use the sliders.</string>

@@ -48,7 +48,7 @@ final class Apps {
     static void send(Context c) {
         List<String> apps = chosen(c);
         int n = Math.min(MAX, apps.size());
-        for (String app : apps) if (Site.is(app)) Web.wantIcon(c, Site.read(app).url);
+        wantIcons(c);
         double[] ids = new double[n];
         for (int i = 0; i < n; i++) ids[i] = FIRST_PICTURE + i;
         int size = Math.round(46 * c.getResources().getDisplayMetrics().density);
@@ -60,6 +60,10 @@ final class Apps {
                 Hub.event(Native.APPS, "", ids);
             });
         });
+    }
+
+    static void wantIcons(Context c) {
+        for (String app : chosen(c)) if (Site.is(app)) Web.wantIcon(c, Site.read(app).url);
     }
 
     static void open(Context c, int index) {

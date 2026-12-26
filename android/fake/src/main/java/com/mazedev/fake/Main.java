@@ -23,6 +23,7 @@ import android.util.Log;
 /** {@code adb shell am start -n com.mazedev.fake/.Main --es do song|pause|end|timer|message|call|clear} */
 public final class Main extends Activity {
     private static MediaSession session;
+    private static boolean liked;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -81,6 +82,17 @@ public final class Main extends Activity {
                 @Override public void onSkipToNext() { Log.i("FakeApps", "next"); }
                 @Override public void onSkipToPrevious() { Log.i("FakeApps", "previous"); }
                 @Override public void onSeekTo(long to) { Log.i("FakeApps", "seek " + to / 1000); }
+                @Override public void onCustomAction(String action, Bundle extras) {
+                    Log.i("FakeApps", "custom " + action);
+                    if (action.contains("COLLECTION")) liked = !liked;
+                    state(true);
+                }
+                @Override public void onSkipToQueueItem(long id) { Log.i("FakeApps", "queue " + id); }
+                @Override public void onPlayFromUri(android.net.Uri uri, Bundle extras) {
+                    Log.i("FakeApps", "uri " + uri);
+                    song("Opening Song", "From the playlist");
+                    state(true);
+                }
             });
         }
         Bitmap cover = Bitmap.createBitmap(640, 640, Bitmap.Config.ARGB_8888);
@@ -91,16 +103,33 @@ public final class Main extends Activity {
         p.setShader(null);
         p.setColor(0xFFFFE2B0);
         canvas.drawCircle(320, 350, 140, p);
-        session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, "Night Drive")
-                .putString(MediaMetadata.METADATA_KEY_ARTIST, "Neon Harbor").putLong(MediaMetadata.METADATA_KEY_DURATION, 214_000)
-                .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, cover).build());
+        art = cover;
+        song("Night Drive", "Neon Harbor");
+        java.util.List<MediaSession.QueueItem> queue = new java.util.ArrayList<>();
+        String[] names = {"Before This", "Night Drive", "Glass Coast", "Slow Signal", "Paper Moons", "Left Turn Only", "Harbor Lights", "Static"};
+        for (int i = 0; i < names.length; i++) {
+            queue.add(new MediaSession.QueueItem(new android.media.MediaDescription.Builder().setTitle(names[i]).setSubtitle("Neon Harbor").build(), 70 + i));
+        }
+        session.setQueue(queue);
         state(playing);
         session.setActive(true);
+    }
+
+    private static Bitmap art;
+
+    private static void song(String title, String artist) {
+        session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, artist).putLong(MediaMetadata.METADATA_KEY_DURATION, 214_000)
+                .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art).build());
     }
 
     private static void state(boolean playing) {
         session.setPlaybackState(new PlaybackState.Builder()
                 .setActions(PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SEEK_TO | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS)
+                .addCustomAction("TOGGLE_SHUFFLE", "Shuffle", android.R.drawable.ic_menu_rotate)
+                .addCustomAction(liked ? "REMOVE_FROM_COLLECTION" : "ADD_TO_COLLECTION", "Like",
+                        liked ? android.R.drawable.btn_star_big_on : android.R.drawable.btn_star_big_off)
+                .setActiveQueueItemId(71)
                 .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, 83_000, 1).build());
     }
 }

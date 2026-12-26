@@ -782,6 +782,134 @@ fn the_keyboard_does_not_close_a_reply() {
     assert_eq!(p.out[12] & 1, 1);
 }
 
+/// Where a text is on screen right now, moves included, and None when it isn't drawn.
+fn text_x(p: &Phone, slot: i32) -> Option<f32> {
+    let f = |i: usize| f32::from_bits(p.out[i] as u32);
+    let (mut i, mut at, mut stack) = (p.out[0] as usize, 0.0, vec![]);
+    while i < p.out.len() {
+        i += match p.out[i] {
+            1 => {
+                stack.push(at);
+                1
+            }
+            2 => {
+                at = stack.pop().unwrap();
+                1
+            }
+            3 => 6,
+            4 => {
+                at += f(i + 1);
+                6
+            }
+            5 => 7,
+            6 => 9,
+            7 => 6,
+            8 => {
+                if p.out[i + 1] == slot {
+                    return Some(f(i + 2) + at);
+                }
+                9
+            }
+            9 => 8,
+            10 => 9,
+            11 => 7,
+            12 => 9,
+            other => panic!("op {other}"),
+        };
+    }
+    None
+}
+
+/// The slot a string was sent in. Runs until it appears.
+fn slot_of(p: &mut Phone, text: &str) -> i32 {
+    let wanted: Vec<i32> = text.encode_utf16().map(i32::from).collect();
+    for _ in 0..100 {
+        let mut i = 16;
+        while i < p.out[0] as usize {
+            i += match p.out[i] {
+                20 if p.out[i + 3..i + 3 + p.out[i + 2] as usize] == wanted => return p.out[i + 1],
+                20 | 21 => 3 + p.out[i + 2] as usize,
+                _ => 4,
+            };
+        }
+        p.now += 8.33;
+        p.frame();
+    }
+    panic!("{text} never appeared");
+}
+
+#[test]
+fn pages_follow_the_finger_without_a_single_jump() {
+    let mut p = Phone::new();
+    p.event(
+        ev::MEDIA,
+        "Night Drive\u{1f}Neon",
+        &[1.0, 1.0, 2.0, 3.0, 0.0, 1.0, 0.0, 1.0, 9e4, 1.0],
+    );
+    p.event(ev::OPEN, "", &[]);
+    let title = slot_of(&mut p, "Night Drive");
+    p.run(1500.0);
+    let home = text_x(&p, title).unwrap();
+
+    // Slanted on purpose, at 120 Hz.
+    p.island.touch(p.now, DOWN, 300.0, 100.0);
+    let mut last = home;
+    let mut finger = 300.0;
+    for i in 0..30 {
+        p.now += 8.33;
+        finger -= 5.0;
+        p.island.touch(p.now, MOVE, finger, 100.0 + i as f32 * 4.6);
+        p.frame();
+        let x = text_x(&p, title).unwrap();
+        assert!(
+            (last - x).abs() <= 5.5,
+            "jumped from {last} to {x} on step {i}"
+        );
+        assert!(x <= last, "went backwards");
+        last = x;
+    }
+    assert!(
+        (home - last - 141.0).abs() < 8.0,
+        "stays under the finger, moved {}",
+        home - last
+    );
+    p.island.touch(p.now, UP, finger, 238.0);
+    let mut frames = 0;
+    loop {
+        p.now += 8.33;
+        p.frame();
+        let Some(x) = text_x(&p, title) else { break };
+        assert!(
+            x <= last + 0.01 && last - x < 14.0,
+            "jumped from {last} to {x} after letting go"
+        );
+        last = x;
+        frames += 1;
+        assert!(frames < 200);
+    }
+    assert!(home - last > 350.0, "left through the side");
+    p.run(500.0);
+
+    // Back again, and a small pull that isn't enough.
+    p.swipe((100.0, 125.0), (300.0, 125.0));
+    p.run(900.0);
+    assert_eq!(text_x(&p, title), Some(home));
+    p.swipe((300.0, 100.0), (285.0, 100.0));
+    p.run(900.0);
+    assert_eq!(text_x(&p, title), Some(home), "comes back");
+    // First page: gives a little, then returns.
+    p.island.touch(p.now, DOWN, 100.0, 60.0);
+    p.run(20.0);
+    p.island.touch(p.now, MOVE, 120.0, 60.0);
+    p.island.touch(p.now, MOVE, 380.0, 60.0);
+    p.frame();
+    let pulled = text_x(&p, title).unwrap() - home;
+    assert!((20.0..120.0).contains(&pulled), "pulled {pulled}");
+    p.island.touch(p.now, UP, 380.0, 60.0);
+    p.run(900.0);
+    assert_eq!(text_x(&p, title), Some(home));
+}
+
 /// Thirty thousand random events and touches, including nonsense values.
 #[test]
 fn survives_random_input() {

@@ -62,7 +62,7 @@ impl Island {
         self.settings.get(Set::height)
     }
 
-    fn card_width(&self) -> f32 {
+    pub(crate) fn card_width(&self) -> f32 {
         (self.screen - 16.0).min(400.0)
     }
 
@@ -174,10 +174,20 @@ impl Island {
         let leaving = (1.0 - self.fade / 0.4).max(0.0);
         let entering = unlerp(0.35, 1.0, self.fade);
         let hero = self.hero();
-        for (scene, alpha, live) in [
-            (self.previous, leaving, false),
-            (self.scene, entering, true),
-        ] {
+        let settled = self.pager.value.abs() < 3.0;
+        let mut scenes = Vec::with_capacity(3);
+        if let Some(page) = self.beside() {
+            let dx = self.pager.value - self.pager.value.signum() * self.card_width();
+            scenes.push((Scene::Open(page), 1.0, false, dx));
+        }
+        scenes.push((self.previous, leaving, false, 0.0));
+        let dx = if matches!(self.scene, Scene::Open(_)) {
+            self.pager.value
+        } else {
+            self.nudge.value
+        };
+        scenes.push((self.scene, entering, settled, dx));
+        for (scene, alpha, live, dx) in scenes {
             if alpha <= 0.0 {
                 continue;
             }
@@ -185,12 +195,6 @@ impl Island {
             p.list.alpha = shown * alpha;
             let (sw, sh, _) = self.size(scene);
             let area = Rect::new(x - sw / 2.0, y, sw, sh);
-            let ease = 1.0 - (1.0 - self.fade) * (1.0 - self.fade);
-            let dx = if live {
-                self.nudge.value + self.slide * (1.0 - ease)
-            } else {
-                -self.slide * ease
-            };
             // Cards grow with their contents, so nothing is cut off at the sides on the way.
             let scale = if scene.is_card() {
                 (w / sw).clamp(0.4, 1.04)
@@ -200,14 +204,20 @@ impl Island {
             if let (Scene::Open(Page::Media(k)), true) = (scene, self.settings.on(Set::backdrop))
                 && let Some(m) = self.media.iter().find(|m| m.key == k && m.backdrop != 0)
             {
-                p.list.image(m.backdrop, body, radius);
-                p.list.rect(body, radius, 0x7000_0000);
+                let place = Rect {
+                    l: body.l + dx,
+                    r: body.r + dx,
+                    ..body
+                };
+                let round = if dx == 0.0 { radius } else { 0.0 };
+                p.list.image(m.backdrop, place, round);
+                p.list.rect(place, round, 0x7000_0000);
                 // The picture melts into the camera instead of ending at it with a hard edge.
                 let (cx, cy) = self.camera();
                 let edge = self.settings.get(Set::hole) / 2.0 + 2.0;
                 // Layers from huge and faint to small and strong. Together they have no visible beginning, and only
                 // the last one is solid, just past the edge of the hole.
-                let full = p.list.alpha;
+                let full = p.list.alpha * (1.0 - dx.abs() / self.card_width()).clamp(0.0, 1.0);
                 for (rx, ry, strength) in [
                     (330.0, 230.0, 0.55),
                     (210.0, 140.0, 0.55),
@@ -218,10 +228,23 @@ impl Island {
                 }
                 p.list.alpha = full;
                 p.list.glow(cx, cy, edge * 4.6, edge * 4.0, 0.22);
+                p.list.alpha = shown * alpha;
             }
             p.list.save();
             p.list.transform(dx, 0.0, scale, x, y);
             self.draw_scene(&mut p, scene, area, hero.is_some());
+            p.list.restore();
+        }
+        if let Scene::Open(page) = self.scene {
+            // The clock, battery and dots stay put while the pages slide under them.
+            let (sw, _, _) = self.size(self.scene);
+            p.live = settled;
+            p.list.alpha = shown * entering;
+            p.list.save();
+            p.list.transform(0.0, 0.0, (w / sw).clamp(0.4, 1.04), x, y);
+            let area = Rect::new(x - sw / 2.0, y, sw, h.max(self.pill()));
+            self.draw_strip(&mut p, area, y + self.pill() / 2.0);
+            self.draw_dots(&mut p, page, area);
             p.list.restore();
         }
         if let Some((m, from, to)) = hero {
@@ -240,9 +263,11 @@ impl Island {
         p.list.restore();
         p.list.restore();
         (self.list, self.hits) = (p.list, p.hits);
-        if let (Some(edit), Scene::Open(Page::Notes), true) =
-            (self.pad.edit, self.scene, self.fade >= 1.0)
-        {
+        if let (Some(edit), Scene::Open(Page::Notes), true) = (
+            self.pad.edit,
+            self.scene,
+            self.fade >= 1.0 && self.pager.value == 0.0,
+        ) {
             let (sw, _, _) = self.size(self.scene);
             let l = x - sw / 2.0 + PAD;
             let top = y + self.pill() + 10.0 + PAD_BOX;
@@ -412,7 +437,6 @@ impl Island {
                 self.draw_note(p, k, a);
             }
             Scene::Open(page) => {
-                self.draw_strip(p, a, mid);
                 let inner = Rect {
                     l: a.l + PAD,
                     t: a.t + pill + 10.0,
@@ -425,7 +449,6 @@ impl Island {
                     Page::Controls => self.draw_controls(p, inner),
                     Page::Notes => self.draw_pad(p, inner),
                 }
-                self.draw_dots(p, page, a);
             }
         }
     }
@@ -564,17 +587,19 @@ impl Island {
             return;
         }
         let gap = 14.0;
-        let mut x = a.cx() - gap * (pages.len() - 1) as f32 / 2.0;
-        for q in pages {
-            let on = q == page;
-            p.list.rect(
-                Rect::around(x, a.b - 12.0, if on { 6.0 } else { 5.0 }),
-                3.0,
-                if on { INK } else { 0x55FF_FFFF },
-            );
+        let left = a.cx() - gap * (pages.len() - 1) as f32 / 2.0;
+        let current = pages.iter().position(|q| *q == page).unwrap_or(0) as f32;
+        let last = (pages.len() - 1) as f32;
+        for (i, q) in pages.into_iter().enumerate() {
+            let x = left + gap * i as f32;
+            p.list
+                .rect(Rect::around(x, a.b - 12.0, 5.0), 2.5, 0x55FF_FFFF);
             p.hit(Rect::new(x - gap / 2.0, a.b - 24.0, gap, 24.0), Hit::Dot(q));
-            x += gap;
         }
+        // The bright one travels with the swipe.
+        let at = (current - self.pager.value / self.card_width()).clamp(0.0, last);
+        p.list
+            .rect(Rect::around(left + gap * at, a.b - 12.0, 6.0), 3.0, INK);
     }
 
     fn draw_bars(&self, p: &mut Paint, m: &Media, cx: f32, cy: f32, height: f32) {

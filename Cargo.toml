@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/jni"]
+members = ["crates/core", "crates/jni", "crates/pictures"]
 
 [workspace.package]
 version = "2.0.0"
@@ -11,5 +11,6 @@ license = "MIT"
 opt-level = 3
 lto = "fat"
 codegen-units = 1
-panic = "abort"
+# Not "abort": a broken picture from the web is caught instead of taking the island down.
+panic = "unwind"
 strip = true

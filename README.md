@@ -16,13 +16,14 @@ This branch shares no code with the Kotlin version on `main`.
 - **Quick controls:** brightness, volume, flashlight (with dimming on Android 13+), Do Not Disturb, sound mode, rotation, and up to ten shortcuts to apps and websites, in color or gray, that you drag into order
 - **Messages:** read and reply in the island. Off by default, so Android's own pop-ups are used
 - **Notes:** a tab to write in, with as many pages as you like, and a list of saved websites. Share a link or text from any app to save it. The full list is in the app. Hidden on the lock screen
+- **Spotify widget:** a big cover, like and shuffle, a bar you can tap to seek, what's next, and your playlists with their covers. Follows Spotify the moment something changes, and keeps the last song when it's closed. Without Spotify it follows any other player
 - **Low battery:** at 20% in orange and at 10% and 5% in red, the screen around the camera fades to black with a battery ring around it. It shows the time left, and knows whether Battery Saver is on
 - **Alerts:** charging, Battery Saver, sound mode, headphones
 - **Gestures:** tap or pull down to open, long press for the app, double tap for the flashlight (or something else)
 - Closed, it can be a pill or just a pinhole over the camera, and it lines itself up with the camera hole
 - Position, size, bounce and more in the app's settings
 
-It needs Android 11 or newer. It only goes online for the icons and titles of websites you add, and asks the site itself.
+It needs Android 11 or newer. It only goes online for the icons and names of websites and playlists you add, and asks the site itself.
 
 ## Compared with the Kotlin version
 
@@ -42,7 +43,7 @@ An emulator draws without a graphics chip, so the CPU numbers on a phone are low
 
 ## Not here yet
 
-The Spotify playlist widget, the doorbell widget, YouTube inside the island, the weather, contacts and camera tabs,
+The doorbell widget, YouTube inside the island, the weather, contacts and camera tabs,
 picture-in-picture, Gemini's own look, the choice of status bar icon styles, and hiding Android's own pop-ups.
 
 ## Install
@@ -56,6 +57,7 @@ picture-in-picture, Gemini's own look, the choice of status bar icon styles, and
 
 ```
 crates/core    The engine: state, layout, springs, gestures, drawing. Plain Rust, no dependencies, runs anywhere.
+crates/pictures  Website icons Android can't open: SVG and old .ico files.
 crates/jni     The bridge to Java.
 android/app    Android's side: the overlay window, notifications, media sessions, settings screen.
 android/fake   Pretend music, clock, phone and chat apps for the emulator test.

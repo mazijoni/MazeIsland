@@ -24,9 +24,15 @@ final class MediaWatcher implements MediaSessionManager.OnActiveSessionsChangedL
     /** A cover, its blurred backdrop and its colour. */
     static final class Art {
         Bitmap cover, backdrop;
+        /** Only when the widget wants it. */
+        Bitmap large;
         int accent = -1;
 
         static Art from(Bitmap source, int size) {
+            return from(source, size, 0);
+        }
+
+        static Art from(Bitmap source, int size, int large) {
             Art a = new Art();
             // Hardware bitmaps can't be read back, and players hand those out too.
             Bitmap b = source.getConfig() == Bitmap.Config.HARDWARE ? source.copy(Bitmap.Config.ARGB_8888, false) : source;
@@ -34,6 +40,7 @@ final class MediaWatcher implements MediaSessionManager.OnActiveSessionsChangedL
             int side = Math.min(b.getWidth(), b.getHeight());
             Bitmap square = Bitmap.createBitmap(b, (b.getWidth() - side) / 2, (b.getHeight() - side) / 2, side, side);
             a.cover = Bitmap.createScaledBitmap(square, size, size, true);
+            if (large > 0) a.large = side <= large ? square : Bitmap.createScaledBitmap(square, large, large, true);
             int[] px = new int[64 * 64];
             Bitmap.createScaledBitmap(a.cover, 64, 64, true).getPixels(px, 0, 64, 0, 0, 64, 64);
             a.accent = Native.art(px, 64, 64);
@@ -49,6 +56,7 @@ final class MediaWatcher implements MediaSessionManager.OnActiveSessionsChangedL
         String artOf = "";
         int accent = 0xFFFFFFFF;
         boolean cover, icon, shown;
+        Bitmap large, backdrop;
 
         Player(MediaController c) {
             controller = c;
@@ -71,6 +79,11 @@ final class MediaWatcher implements MediaSessionManager.OnActiveSessionsChangedL
         }
 
         @Override
+        public void onQueueChanged(List<MediaSession.QueueItem> queue) {
+            widget();
+        }
+
+        @Override
         public void onSessionDestroyed() {
             drop();
             players.remove(controller.getSessionToken());
@@ -81,6 +94,7 @@ final class MediaWatcher implements MediaSessionManager.OnActiveSessionsChangedL
             hide();
             for (int i = 1; i <= 3; i++) Hub.picture(key * 4 + i, null);
             Hub.forget(name);
+            widget();
         }
 
         private void hide() {
@@ -112,6 +126,7 @@ final class MediaWatcher implements MediaSessionManager.OnActiveSessionsChangedL
                     cover ? key * 4 + 2 : 0, accent, playing ? 1 : 0, position, speed,
                     meta.getLong(MediaMetadata.METADATA_KEY_DURATION),
                     (state.getActions() & PlaybackState.ACTION_SEEK_TO) != 0 ? 1 : 0);
+            widget();
         }
 
         private void loadArt(MediaMetadata meta, String song) {
@@ -125,19 +140,88 @@ final class MediaWatcher implements MediaSessionManager.OnActiveSessionsChangedL
             if (id.equals(artOf)) return;
             artOf = id;
             Bitmap source = found;
+            int wanted = SpotifyWidget.placed(context) ? 320 : 0;
             Hub.WORK.execute(() -> {
                 Bitmap b = source != null ? source : open(uri);
-                Art art = b == null ? new Art() : Art.from(b, coverSize);
+                Art art = b == null ? new Art() : Art.from(b, coverSize, wanted);
                 Hub.MAIN.post(() -> {
                     if (!id.equals(artOf) || !shown) return;
                     cover = art.cover != null;
                     accent = art.accent;
+                    large = art.large;
+                    backdrop = art.backdrop;
                     Hub.picture(key * 4 + 1, art.cover);
                     Hub.picture(key * 4 + 2, art.backdrop);
                     send();
                 });
             });
         }
+    }
+
+    // ---- the widget ----
+
+    private final Runnable pushWidget = () -> SpotifyWidget.push(context(), false);
+
+    private Context context() {
+        return context;
+    }
+
+    /** Players report several things at once; one drawing is enough for all of them. */
+    private void widget() {
+        Hub.MAIN.removeCallbacks(pushWidget);
+        Hub.MAIN.postDelayed(pushWidget, 80);
+    }
+
+    /** Works on the covers again, now also in the widget's size. */
+    void widgetAdded() {
+        for (Player p : players.values()) {
+            if (p.large != null) continue;
+            p.artOf = "";
+            p.send();
+        }
+    }
+
+    private Player pick(boolean spotifyOnly) {
+        Player best = null;
+        for (Player p : players.values()) {
+            if (spotifyOnly && !p.controller.getPackageName().equals(Spotify.APP)) continue;
+            PlaybackState s = p.controller.getPlaybackState();
+            boolean playing = s != null && s.getState() == PlaybackState.STATE_PLAYING;
+            if (best == null || playing) best = p;
+        }
+        return best;
+    }
+
+    MediaController forWidget(boolean spotifyOnly) {
+        Player p = pick(spotifyOnly);
+        return p == null ? null : p.controller;
+    }
+
+    /** Null when there's nothing worth showing. */
+    SpotifyWidget.Track track(boolean spotifyOnly) {
+        Player p = pick(spotifyOnly);
+        MediaMetadata meta = p == null ? null : p.controller.getMetadata();
+        PlaybackState state = p == null ? null : p.controller.getPlaybackState();
+        if (meta == null || state == null) return null;
+        SpotifyWidget.Track t = new SpotifyWidget.Track();
+        t.title = text(meta, MediaMetadata.METADATA_KEY_DISPLAY_TITLE, MediaMetadata.METADATA_KEY_TITLE);
+        t.artist = text(meta, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, MediaMetadata.METADATA_KEY_ALBUM_ARTIST);
+        if (t.title.isEmpty()) return null;
+        t.player = p.controller.getPackageName();
+        t.live = true;
+        t.playing = state.getState() == PlaybackState.STATE_PLAYING || state.getState() == PlaybackState.STATE_BUFFERING;
+        t.position = Math.max(0, state.getPosition());
+        t.at = state.getLastPositionUpdateTime() > 0 ? state.getLastPositionUpdateTime() : SystemClock.elapsedRealtime();
+        t.speed = state.getPlaybackSpeed();
+        t.duration = Math.max(0, meta.getLong(MediaMetadata.METADATA_KEY_DURATION));
+        t.active = state.getActiveQueueItemId();
+        t.custom = state.getCustomActions() == null ? t.custom : state.getCustomActions();
+        t.queue = p.controller.getQueue() == null ? t.queue : p.controller.getQueue();
+        t.open = p.controller.getSessionActivity();
+        t.cover = p.large;
+        t.backdrop = p.backdrop;
+        if (p.cover) t.accent = p.accent;
+        return t;
     }
 
     private static int sample(Bitmap b) {

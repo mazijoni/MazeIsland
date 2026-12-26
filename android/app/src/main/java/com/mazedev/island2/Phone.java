@@ -94,6 +94,9 @@ final class Phone {
                     sendClock();
                     sendLock();
                     state(Native.SCREEN_ON, 1);
+                    // Icons that couldn't be fetched last time, and the widget's bar, which rests in the dark.
+                    Apps.wantIcons(c);
+                    Notes.get(c).wantIcons();
                     break;
                 case Intent.ACTION_USER_PRESENT:
                     sendLock();

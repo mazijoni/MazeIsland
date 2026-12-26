@@ -272,6 +272,8 @@ def functions():
     check("hidden in landscape", "mCurrentRotation=ROTATION_90" not in sh("dumpsys window displays") or re.search(r"Maze Island[^\n]*?NOT_TOUCHABLE", sh("dumpsys input")) is not None)
     sh("settings put system user_rotation 0")
     time.sleep(2)
+    site_icons()
+    widget()
     notes()
     pick_apps()
     low_battery()
@@ -286,6 +288,163 @@ def functions():
     for l in crashes[:5]:
         say("     " + l)
     disable(NEW)
+
+
+SITES = """vg.no nrk.no dagbladet.no aftenposten.no finn.no yr.no komplett.no elkjop.no nav.no ruter.no youtube.com reddit.com
+twitch.tv discord.com netflix.com spotify.com steampowered.com itch.io github.com wikipedia.org chatgpt.com claude.ai x.com instagram.com
+tiktok.com amazon.com modrinth.com curseforge.com patreon.com maze-development.com""".split()
+
+
+def share(text):
+    sh(f"am start -a android.intent.action.SEND -t text/plain -n {NEW['package']}/.ShareActivity --es android.intent.extra.TEXT '{text}'")
+
+
+def press(attribute, value, last=False):
+    """Taps what has this text or description. False when it isn't on screen."""
+    found = re.findall(rf'{attribute}="{value}"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', screen_text())
+    if found:
+        x1, y1, x2, y2 = map(int, found[-1 if last else 0])
+        sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+    return bool(found)
+
+
+def site_icons():
+    # First a shortcut alone: its icon must show up without the site being in the notes.
+    find_setting("Choose apps and websites")
+    press_text("\\+ Website")
+    time.sleep(2)
+    sh("input text nrk.no")
+    press_text("Add")
+    time.sleep(12)
+    shot("60-shortcut-icon")
+    sh("input keyevent HOME")
+    time.sleep(1.5)
+    tap(W / 2, 24)
+    time.sleep(2)
+    shot("61-shortcut-icon-island")
+    tap(W / 2, 800)
+    check("a shortcut gets its icon by itself", re.search(r"icon for nrk.no: (\d+ px|had it)", adb("logcat", "-d", "-s", "MazeIsland:I")) is not None)
+    for site in SITES:
+        share("https://" + site)
+        time.sleep(0.6)
+    time.sleep(45)
+    log = adb("logcat", "-d", "-s", "MazeIsland:I")
+    got = {m[0]: m[1] for m in re.findall(r"icon for (\S+): (.+)", log)}
+    without = [n for n in SITES if got.get(n, "none") == "none"]
+    say("     " + ", ".join(f"{n} {got.get(n, 'not asked')}" for n in SITES))
+    check(f"websites get their icons ({len(SITES) - len(without)} of {len(SITES)}, without: {' '.join(without)})", len(without) <= 5)
+    sh(f"am start -n {NEW['package']}/.SettingsActivity")
+    time.sleep(3)
+    press_text("Notes")
+    time.sleep(2.5)
+    press("text", "Websites")
+    time.sleep(2)
+    shot("62-many-icons")
+    swipe(200, 700, 200, 150, 300)
+    time.sleep(1.5)
+    shot("63-many-icons")
+    sh("input keyevent HOME")
+    time.sleep(1)
+
+
+def fake_new():
+    out = fake_log()
+    adb("logcat", "-c")
+    return out
+
+
+def widget():
+    fake("song", 3)
+    find_setting("Spotify widget")
+    press_text("Add the widget to the home screen")
+    time.sleep(4)
+    shot("50-pin")
+    placed = press_text("Add to home screen") or press_text("Add automatically") or press_text("Add")
+    time.sleep(3)
+    share("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc")
+    time.sleep(1)
+    share("https://open.spotify.com/intl-no/album/4aawyAB9vmqN3uQ7FjRGTy?si=x")
+    time.sleep(8)
+    sh("input keyevent HOME")
+    time.sleep(3)
+    shot("51-widget")
+    seen = screen_text()
+    if "Night Drive" not in seen:
+        # The launcher may have put it on the next page.
+        swipe(350, 500, 60, 500, 200)
+        time.sleep(2)
+        shot("51-widget")
+        seen = screen_text()
+    check("the widget is on the home screen and shows the song", placed and "Night Drive" in seen and "Neon Harbor" in seen)
+    fake_new()
+    press("content-desc", "Pause")
+    time.sleep(1.5)
+    check("pause on the widget works", "pause" in fake_new() and 'content-desc="Play"' in screen_text())
+    press("content-desc", "Play")
+    time.sleep(1.5)
+    check("play on the widget works", "play" in fake_new())
+    press("content-desc", "Next")
+    time.sleep(1)
+    check("next on the widget works", "next" in fake_new())
+    press("content-desc", "Like")
+    time.sleep(1.5)
+    check("like on the widget works", "custom ADD_TO_COLLECTION" in fake_new())
+    press("content-desc", "Shuffle")
+    time.sleep(1)
+    check("shuffle on the widget works", "custom TOGGLE_SHUFFLE" in fake_new())
+    bar = re.search(r'text="3:34"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', screen_text())
+    if bar:
+        x1, y1, _, y2 = map(int, bar.groups())
+        sh(f"input tap {x1 - round(50 * density)} {(y1 + y2) // 2}")
+        time.sleep(1)
+    log = fake_new()
+    check(f"tapping the widget's bar seeks ({log.strip()[-12:]})", re.search(r"seek 1[4-9]\d|seek 20\d", log) is not None)
+
+    # Make it tall: hold it, let go, and pull the lower handle down.
+    grow_widget()
+    shot("52-widget-tall")
+    seen = screen_text()
+    check("a tall widget lists what's next", "Glass Coast" in seen and "Before This" not in seen)
+    press("text", "Slow Signal")
+    time.sleep(1)
+    check("tapping a song in the list plays it", "queue 73" in fake_new())
+    press("text", "Playlists")
+    time.sleep(2)
+    shot("53-widget-playlists")
+    seen = screen_text()
+    names = re.findall(r'text="([^"]+)"', seen)
+    say("     on screen: " + ", ".join(names)[:300])
+    check("playlists have their real names", "Up next" in names and names.count("Playlist") == 0)
+    tiles = re.findall(r'resource-id="com.mazedev.island2:id/row"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', seen)
+    if tiles:
+        x1, y1, x2, y2 = map(int, tiles[0])
+        sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+        time.sleep(3)
+    check("tapping a playlist plays it", "uri spotify:album:4aawyAB9vmqN3uQ7FjRGTy" in fake_new())
+    check("and the widget follows", "Opening Song" in screen_text())
+    fake("end")
+    time.sleep(2)
+    shot("54-widget-stopped")
+    check("with nothing running it keeps the last song", "Opening Song" in screen_text())
+    fake("clear")
+
+
+def grow_widget():
+    m = re.search(r'text="3:34"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', screen_text())
+    if not m:
+        return
+    x, y = int(m[1]) - round(60 * density), int(m[2]) - round(45 * density)
+    sh(f"input swipe {x} {y} {x} {y} 1200")
+    time.sleep(2)
+    shot("52a-widget-held")
+    frame = re.search(r'resource-id="android:id/background"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', screen_text())
+    bottom = int(frame[4]) if frame else y + round(110 * density)
+    middle = (int(frame[1]) + int(frame[3])) // 2 if frame else width // 2
+    sh(f"input swipe {middle} {bottom + round(4 * density)} {middle} {bottom + round(230 * density)} 900")
+    time.sleep(2)
+    shot("52b-widget-resized")
+    sh("input keyevent HOME")
+    time.sleep(3)
 
 
 def screen_text():
