@@ -9,7 +9,6 @@ import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -79,7 +78,8 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
     private final Slot[] slots = new Slot[SLOTS];
     private final SparseArray<Path> icons = new SparseArray<>();
     private final SparseArray<Picture> pictures = new SparseArray<>();
-    private final SparseArray<Paint> glows = new SparseArray<>();
+    private final SparseArray<Bitmap> glows = new SparseArray<>();
+    private final Paint soft = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint type = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
@@ -272,16 +272,14 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
                     c.drawArc(at(i + 1), at(i + 2), at(i + 3), at(i + 4), at(i + 5), at(i + 6), false, stroke);
                     i += 9;
                     break;
-                case 11:
-                    c.save();
-                    c.translate(at(i + 1), at(i + 2));
-                    c.scale(at(i + 3), at(i + 4));
-                    Paint glow = glow(words[i + 5]);
-                    glow.setAlpha(Math.round(at(i + 6) * 255));
-                    c.drawRect(-1, -1, 1, 1, glow);
-                    c.restore();
+                case 11: {
+                    float x = at(i + 1), y = at(i + 2), rx = at(i + 3), ry = at(i + 4);
+                    rect.set(x - rx, y - ry, x + rx, y + ry);
+                    soft.setAlpha(Math.round(at(i + 6) * 255));
+                    c.drawBitmap(glow(words[i + 5]), null, rect, soft);
                     i += 7;
                     break;
+                }
                 default:
                     i = end;
             }
@@ -289,20 +287,28 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
         c.restore();
     }
 
-    /** Solid black out to the core, then a smooth fade. Drawn one unit in size and stretched, so one gradient fits all. */
-    private Paint glow(int coreBits) {
-        Paint p = glows.get(coreBits);
-        if (p == null) {
-            float core = Float.intBitsToFloat(coreBits), rest = 1 - core;
-            p = new Paint(Paint.DITHER_FLAG);
-            p.setShader(new RadialGradient(0, 0, 1,
-                    new int[]{0xFF000000, 0xFF000000, 0xD7000000, 0x80000000, 0x28000000, 0},
-                    new float[]{0, core, core + rest * 0.25f, core + rest * 0.5f, core + rest * 0.75f, 1},
-                    Shader.TileMode.CLAMP));
+    /**
+     * Solid black out to the core, then a smooth fade. A picture made once and stretched, not a gradient: a gradient this
+     * large took the Android emulator's graphics driver down with it.
+     */
+    private Bitmap glow(int coreBits) {
+        Bitmap b = glows.get(coreBits);
+        if (b == null) {
+            float core = Float.intBitsToFloat(coreBits);
+            int size = 192;
+            int[] px = new int[size * size];
+            for (int y = 0; y < size; y++) {
+                for (int x = 0; x < size; x++) {
+                    double far = Math.hypot(x + 0.5 - size / 2.0, y + 0.5 - size / 2.0) / (size / 2.0 - 1);
+                    double t = Math.min(1, Math.max(0, (far - core) / (1 - core)));
+                    px[y * size + x] = (int) Math.round(255 * (1 - t * t * (3 - 2 * t))) << 24;
+                }
+            }
+            b = Bitmap.createBitmap(px, size, size, Bitmap.Config.ARGB_8888);
             if (glows.size() > 8) glows.clear();
-            glows.put(coreBits, p);
+            glows.put(coreBits, b);
         }
-        return p;
+        return b;
     }
 
     private void image(Canvas c, int i) {
