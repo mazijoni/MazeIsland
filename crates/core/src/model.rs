@@ -16,6 +16,9 @@ pub mod ev {
     pub const APPS: i32 = 11; // image ids...
     pub const CLOSE: i32 = 12;
     pub const OPEN: i32 = 13;
+    pub const PAD: i32 = 14; // index count | the open page's text
+    pub const SITE: i32 = 15; // index count image | title host
+    pub const EDIT_DONE: i32 = 16; // the keyboard's own "done" key
 }
 
 /// Indices for `ev::STATE`.
@@ -34,7 +37,8 @@ pub mod state {
     pub const LANDSCAPE: usize = 11;
     pub const SAVER: usize = 12; // Battery Saver, Extreme included
     pub const TIME_LEFT: usize = 13; // minutes, 0 when unknown
-    pub const COUNT: usize = 14;
+    pub const KEYBOARD: usize = 14; // 0 not known, 1 up, 2 put away
+    pub const COUNT: usize = 15;
 }
 
 /// Actions going out.
@@ -61,6 +65,12 @@ pub mod act {
     pub const GESTURE: i32 = 20; // key = double_tap choice
     pub const HAPTIC: i32 = 21; // key 0 light, 1 firm
     pub const SAVER: i32 = 22; // opens the Battery Saver settings
+    pub const PAD_GO: i32 = 23; // key = page
+    pub const PAD_NEW: i32 = 24;
+    pub const PAD_DELETE: i32 = 25; // key = page
+    pub const PAD_FULL: i32 = 26; // key 0 notes, 1 websites
+    pub const SITE_OPEN: i32 = 27; // key = website
+    pub const SITE_ADD: i32 = 28; // takes what's in the field
 }
 
 pub struct Media {
@@ -180,6 +190,35 @@ impl Activity {
             (self.progress >= 0.0).then_some(self.progress)
         }
     }
+}
+
+/// The notes tab. The notes themselves live on the Java side; this is what's needed to show them.
+#[derive(Default)]
+pub struct Pad {
+    pub text: String,
+    pub index: usize,
+    pub count: usize,
+    pub sites: Vec<SavedSite>,
+    /// Showing the websites rather than the notes.
+    pub on_sites: bool,
+    /// Which handful of websites is showing.
+    pub sheet: usize,
+    pub edit: Option<Edit>,
+    /// Delete was tapped once; until then a second tap means it.
+    pub sure_until: f64,
+}
+
+#[derive(Default, Clone)]
+pub struct SavedSite {
+    pub title: String,
+    pub host: String,
+    pub image: i32,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Edit {
+    Page,
+    Site,
 }
 
 pub struct Note {

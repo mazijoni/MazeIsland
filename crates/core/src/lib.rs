@@ -9,5 +9,6 @@ pub mod list;
 pub mod model;
 pub mod settings;
 pub mod touch;
+pub mod web;
 
 pub use island::Island;

@@ -64,7 +64,7 @@ settings! {
         equalizer "Moving equalizer" "Off saves a little battery while music plays. It also rests during Battery Saver." Kind::Toggle => 1.0;
     }
     "Gestures" {
-        double_tap "Double tap" "" Kind::Choice(&["Nothing", "Flashlight", "Screenshot", "Lock screen", "Camera", "Play or pause"]) => 1.0;
+        double_tap "Double tap" "" Kind::Choice(&["Nothing", "Flashlight", "Screenshot", "Lock screen", "Camera", "Play or pause", "Notes"]) => 1.0;
         swipe_skip "Swipe to skip songs" "" Kind::Toggle => 1.0;
         haptics "Vibrate on touch" "" Kind::Toggle => 1.0;
         auto_close "Close by itself after" "0 keeps it open." slide(0.0, 30.0, 1.0, " s") => 8.0;
@@ -75,6 +75,7 @@ settings! {
         notes "Notifications" "Messages open in the island and you can reply there. Android's own pop-ups still show too." Kind::Toggle => 0.0;
         alerts "Charging, sound mode and headphones" "" Kind::Toggle => 1.0;
         low_battery "Low battery" "At 20% in orange, at 10% and 5% in red." Kind::Toggle => 1.0;
+        notebook "Notes tab" "Your own notes and saved websites. Never on the lock screen." Kind::Toggle => 1.0;
         lock_screen "Show on the lock screen" "Private messages stay hidden there." Kind::Toggle => 1.0;
         landscape "Show in landscape" "" Kind::Toggle => 0.0;
     }

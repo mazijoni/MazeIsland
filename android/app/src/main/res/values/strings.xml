@@ -39,6 +39,25 @@
     <string name="demo_timer">Timer</string>
     <string name="demo_message">Are you on tonight? We finally got the airship to fly.</string>
 
+    <string name="notes">Notes</string>
+    <string name="notes_hint">All your notes and saved websites.</string>
+    <string name="websites">Websites</string>
+    <string name="new_page">+ New page</string>
+    <string name="write_here">Write something</string>
+    <string name="no_notes">No notes yet. Write one here or in the island.</string>
+    <string name="no_sites">No websites saved yet. Add one here, or use Share in your browser and pick Maze Island 2.</string>
+    <string name="saved_site">Website saved</string>
+    <string name="saved_note">Saved as a note</string>
+    <string name="share">Share</string>
+    <string name="rename">Rename</string>
+    <string name="delete">Delete</string>
+    <string name="delete_question">Delete this?</string>
+    <string name="to_shortcuts">Add to the shortcuts</string>
+    <string name="added">Added</string>
+    <string name="save">Save</string>
+    <string name="name_missing">Give it a name</string>
+    <string name="more_for">More for %s</string>
+
     <string name="fit">Line up with the camera</string>
     <string name="fit_hint">Finds the camera hole and sets the sliders for you.</string>
     <string name="fit_failed">This phone doesn\'t say where its camera is. Use the sliders.</string>

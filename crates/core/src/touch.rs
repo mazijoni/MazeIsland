@@ -3,7 +3,7 @@
 use crate::anim::unlerp;
 use crate::island::{Island, Page, Scene};
 use crate::list::Rect;
-use crate::model::{act, state};
+use crate::model::{Edit, act, state};
 use crate::settings::Set;
 
 /// What sits under a finger. Drawing records these with their areas.
@@ -28,6 +28,15 @@ pub enum Hit {
     Rotate,
     Settings,
     Saver,
+    PadTab(bool),
+    PadNew,
+    PadFull,
+    PadPrev,
+    PadNext,
+    PadDelete,
+    PadText,
+    PadDone,
+    SiteRow(usize),
     App(usize),
     Dot(Page),
 }
@@ -113,6 +122,8 @@ impl Island {
             }
             // The battery warning leaves by itself; using the phone meanwhile shouldn't hide it.
             OUTSIDE if self.scene == Scene::Battery => {}
+            // The keyboard counts as outside too, so while typing this only closes once the keyboard is put away.
+            OUTSIDE if self.typing() && self.state[state::KEYBOARD] != 2.0 => {}
             OUTSIDE => self.close(),
             _ => {}
         }
@@ -175,7 +186,7 @@ impl Island {
         } else if dx.abs() > dy.abs() && !self.touch.long_done {
             self.nudge.snap(match self.scene {
                 Scene::Note(_) if !self.replying => dx,
-                Scene::Open(_) => dx * 0.35,
+                Scene::Open(_) if !self.typing() => dx * 0.35,
                 Scene::Media(_) if self.settings.on(Set::swipe_skip) => {
                     (dx * 0.2).clamp(-14.0, 14.0)
                 }
@@ -232,7 +243,7 @@ impl Island {
         }
         let sideways = dx.abs() > dy.abs();
         match self.scene {
-            Scene::Open(page) if sideways && dx.abs() > 36.0 => {
+            Scene::Open(page) if sideways && dx.abs() > 36.0 && !self.typing() => {
                 let pages = self.pages();
                 let i = pages.iter().position(|p| *p == page).unwrap_or(0);
                 let next = if dx < 0.0 { i + 1 } else { i.wrapping_sub(1) };
@@ -291,6 +302,11 @@ impl Island {
         self.haptic(true);
         match self.settings.get(Set::double_tap) as i32 {
             1 => self.toggle_torch(),
+            6 => {
+                if self.pages().contains(&Page::Notes) {
+                    self.open_page(Page::Notes);
+                }
+            }
             5 => {
                 if let Some(m) = self.media.iter().find(|m| m.playing).or(self.media.first()) {
                     self.toggle_media(m.key);
@@ -314,7 +330,7 @@ impl Island {
             self.touch.long_done = true;
             self.touch.tap = None;
             self.press.target = 0.0;
-            if !self.replying {
+            if !self.typing() && self.scene != Scene::Open(Page::Notes) {
                 self.haptic(true);
                 self.open_app();
             }
@@ -350,6 +366,11 @@ impl Island {
         let v = if self.is(state::TORCH) { 0.0 } else { 1.0 };
         self.state[state::TORCH] = v;
         self.act(act::TORCH, 0, v);
+    }
+
+    /// Moving on from a note, or away from a half-typed address, which is then dropped.
+    fn end_page_edit(&mut self) {
+        self.pad.edit = None;
     }
 
     fn press_hit(&mut self, hit: Hit) {
@@ -400,6 +421,49 @@ impl Island {
             Hit::Rotate => {
                 let v = if self.is(state::ROTATE) { 0.0 } else { 1.0 };
                 self.act(act::ROTATE, 0, v);
+            }
+            Hit::PadTab(sites) => {
+                self.end_page_edit();
+                self.pad.on_sites = sites;
+            }
+            Hit::PadNew if self.pad.on_sites => self.pad.edit = Some(Edit::Site),
+            Hit::PadNew => {
+                // Java makes the page and sends it back empty, ready to write on.
+                self.act(act::PAD_NEW, 0, 0.0);
+                self.pad.text.clear();
+                self.pad.edit = Some(Edit::Page);
+            }
+            Hit::PadFull => {
+                self.act(act::PAD_FULL, self.pad.on_sites as i32, 0.0);
+                self.close();
+            }
+            Hit::PadPrev | Hit::PadNext => {
+                let step = |i: usize, n: usize| {
+                    if hit == Hit::PadNext {
+                        (i + 1).min(n.max(1) - 1)
+                    } else {
+                        i.saturating_sub(1)
+                    }
+                };
+                if self.pad.on_sites {
+                    self.pad.sheet = step(self.pad.sheet, self.sheets());
+                } else {
+                    self.end_page_edit();
+                    let to = step(self.pad.index, self.pad.count);
+                    self.act(act::PAD_GO, to as i32, 0.0);
+                }
+            }
+            Hit::PadDelete if self.pad.sure_until > 0.0 => {
+                self.pad.sure_until = 0.0;
+                self.end_page_edit();
+                self.act(act::PAD_DELETE, self.pad.index as i32, 0.0);
+            }
+            Hit::PadDelete => self.pad.sure_until = self.now + 3000.0,
+            Hit::PadText => self.pad.edit = Some(Edit::Page),
+            Hit::PadDone => self.end_edit(),
+            Hit::SiteRow(i) => {
+                self.act(act::SITE_OPEN, i as i32, 0.0);
+                self.close();
             }
             Hit::Saver => {
                 self.act(act::SAVER, 0, 0.0);

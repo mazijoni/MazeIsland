@@ -7,6 +7,7 @@ import android.content.res.Configuration;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.Region;
+import android.net.Uri;
 import android.os.Build;
 import android.view.AttachedSurfaceControl;
 import android.view.Gravity;
@@ -14,6 +15,7 @@ import android.view.HapticFeedbackConstants;
 import android.view.WindowManager;
 import android.view.WindowManager.LayoutParams;
 import android.view.accessibility.AccessibilityEvent;
+import android.widget.Toast;
 
 /** Owns the island's window. Accessibility is the only kind of overlay Android lets sit above the status bar. */
 public final class IslandService extends AccessibilityService implements IslandView.Host {
@@ -40,6 +42,8 @@ public final class IslandService extends AccessibilityService implements IslandV
         params.setFitInsetsTypes(0);
         params.setTitle("Maze Island");
         params.windowAnimations = 0;
+        // The island is at the top already; the keyboard never needs to push it around.
+        params.softInputMode = LayoutParams.SOFT_INPUT_ADJUST_NOTHING;
         // Android keeps the touch area only once the window really has its size, which on a busy phone can take a while.
         view.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l != or - ol || b - t != ob - ot) {
@@ -57,6 +61,7 @@ public final class IslandService extends AccessibilityService implements IslandV
         phone = new Phone(this);
         phone.start();
         Apps.send(this);
+        Notes.get(this).send();
         if (Hub.notify != null) Hub.notify.sendAll();
     }
 
@@ -182,9 +187,35 @@ public final class IslandService extends AccessibilityService implements IslandV
                 Apps.open(this, key);
                 break;
             case Native.DO_NOTE_SEND:
-                String text = view.takeReply();
+                String text = view.typed().trim();
                 if (Hub.notify != null && !text.isEmpty()) Hub.notify.reply(key, text);
                 break;
+            case Native.DO_PAD_GO:
+                Notes.get(this).go(key);
+                break;
+            case Native.DO_PAD_NEW:
+                Notes.get(this).add();
+                break;
+            case Native.DO_PAD_DELETE: {
+                Notes notes = Notes.get(this);
+                if (key < notes.pages.size()) notes.remove(notes.pages.get(key));
+                break;
+            }
+            case Native.DO_PAD_FULL:
+                Apps.start(this, new Intent(this, NotesActivity.class).putExtra(NotesActivity.SITES, key == 1));
+                break;
+            case Native.DO_SITE_OPEN: {
+                Notes notes = Notes.get(this);
+                if (key < notes.sites.size()) Apps.start(this, new Intent(Intent.ACTION_VIEW, Uri.parse(notes.sites.get(key).url)));
+                break;
+            }
+            case Native.DO_SITE_ADD: {
+                String typed = view.typed();
+                String url = Site.address(typed);
+                if (url != null) Notes.get(this).save(url, null);
+                else if (!typed.trim().isEmpty()) Toast.makeText(this, R.string.site_wrong, Toast.LENGTH_SHORT).show();
+                break;
+            }
             default:
                 if (code >= Native.DO_BRIGHTNESS && code <= Native.DO_ROTATE) phone.set(code, value);
                 else if (key < 0) Demo.act(code, key);

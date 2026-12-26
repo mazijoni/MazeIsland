@@ -212,6 +212,42 @@ fn main() {
         r.ev(ev::OPEN, "", &[]);
         r.run(900.)
     });
+    for (name, taps) in [
+        ("notes", vec![]),
+        ("notes, delete", vec![(379., 266.)]),
+        ("websites", vec![(150., 67.)]),
+        ("add a website", vec![(150., 67.), (379., 67.)]),
+    ] {
+        scene(name, |r| {
+            r.ev(ev::PAD, "Airship ideas\nPropellers on both sides so it turns right too\n- 4 burners\n- ask Sam about the balloon 🎈", &[1., 3.]);
+            for (i, t) in [
+                "VG – Nyheter, sport og været\u{1f}vg.no",
+                "Create Wiki\u{1f}create.fandom.com",
+                "Maze Development\u{1f}maze-development.com",
+                "x",
+            ]
+            .iter()
+            .enumerate()
+            {
+                r.ev(ev::SITE, t, &[i as f64, 4., 13. + i as f64]);
+            }
+            r.ev(
+                ev::SETTING,
+                "",
+                &[maze_core::settings::Set::double_tap as usize as f64, 6.],
+            );
+            let mut tap = |x, y, ms| {
+                r.i.touch(r.now, 0, x, y);
+                r.i.touch(r.now, 1, x, y);
+                r.run(ms)
+            };
+            tap(205., 24., 40.);
+            tap(205., 24., 1000.);
+            for &(x, y) in &taps {
+                tap(x, y, 200.);
+            }
+        });
+    }
     scene("timer card", |r| {
         r.song(true);
         r.timer();

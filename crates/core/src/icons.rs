@@ -19,7 +19,7 @@ icons! {
     Call "call" HangUp "hangup" Timer "timer" Nav "nav" Bell "bell"
     Torch "torch" Bolt "bolt" BatteryLow "battery_low" Headphones "headphones"
     Volume "volume" Mute "mute" Vibrate "vibrate" Dnd "dnd" Sun "sun" Rotate "rotate"
-    Apps "apps" Settings "settings" Leaf "leaf" Send "send" Download "download"
+    Apps "apps" Settings "settings" Leaf "leaf" Add "add" Check "check" Trash "trash" Full "full" Left "left" Right "right" Globe "globe" Send "send" Download "download"
 }
 
 /// Verbs in the encoded path. Coordinates follow as f32 bits, scaled to a 1x1 box.

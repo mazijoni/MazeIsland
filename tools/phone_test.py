@@ -170,7 +170,6 @@ def functions():
         time.sleep(1.5)
         enable(NEW)
     check(f"touches beside the pill reach the app below ({areas} of {width} px taken)", all(0 < a < width / 2 for a in areas))
-    check("it can't use the internet", "android.permission.INTERNET" not in sh(f"dumpsys package {NEW['package']}"))
     shot("01-idle")
 
     fake("song", 6)
@@ -273,6 +272,7 @@ def functions():
     check("hidden in landscape", "mCurrentRotation=ROTATION_90" not in sh("dumpsys window displays") or re.search(r"Maze Island[^\n]*?NOT_TOUCHABLE", sh("dumpsys input")) is not None)
     sh("settings put system user_rotation 0")
     time.sleep(2)
+    notes()
     pick_apps()
     low_battery()
     pinhole()
@@ -286,6 +286,108 @@ def functions():
     for l in crashes[:5]:
         say("     " + l)
     disable(NEW)
+
+
+def screen_text():
+    sh("uiautomator dump /sdcard/ui.xml")
+    return sh("cat /sdcard/ui.xml")
+
+
+def open_notes():
+    sh("input keyevent HOME")
+    time.sleep(1.5)
+    tap(W / 2, 24)
+    time.sleep(2)
+    swipe(300, 180, 100, 180)
+    time.sleep(1.5)
+
+
+def notes():
+    # Emulators have a hardware keyboard, which normally hides the one on screen.
+    sh("settings put secure show_ime_with_hard_keyboard 1")
+    H = height / density
+    done, plus, full, row = W - 50, W - 40, W - 86, 67
+    open_notes()
+    shot("40-notes-empty")
+    tap(W / 2, 150)
+    time.sleep(3)
+    shot("41-notes-keyboard")
+    up = "mInputShown=true" in sh("dumpsys input_method")
+    # Real keys, on the screen: to Android these are touches outside the island.
+    for x in (0.3, 0.5, 0.7):
+        tap(W * x, H - 150)
+        time.sleep(0.4)
+    time.sleep(1)
+    check(f"typing on the screen's keyboard doesn't close it (keyboard up: {up})", up and island_height() > 300)
+    sh("input keycombination 113 29; input keyevent DEL")
+    sh("input text Milk%sand%sbread")
+    sh("input keyevent ENTER")
+    sh("input text eggs%stoo")
+    time.sleep(1)
+    tap(done, row)
+    time.sleep(1.5)
+    shot("42-note-written")
+    tap(plus, row)
+    time.sleep(2)
+    sh("input text Airship%sideas")
+    time.sleep(1)
+    tap(done, row)
+    time.sleep(1.5)
+    tap(38, 266)
+    time.sleep(1)
+    shot("43-two-pages")
+    tap(full, row)
+    time.sleep(3)
+    seen = screen_text()
+    check("both notes are in the list", "Milk and bread" in seen and "Airship ideas" in seen)
+    shot("44-notes-list")
+
+    open_notes()
+    tap(159, row)
+    time.sleep(1)
+    shot("45-websites-empty")
+    tap(plus, row)
+    time.sleep(2.5)
+    sh("input text github.com")
+    time.sleep(1)
+    shot("46-website-typing")
+    sh("input keyevent ENTER")
+    time.sleep(10)
+    # The card closes by itself while the icon is on its way.
+    sh(f"am start -a android.intent.action.SEND -t text/plain -n {NEW['package']}/.ShareActivity --es android.intent.extra.TEXT 'https://www.vg.no/' --es android.intent.extra.SUBJECT 'VG'")
+    time.sleep(1)
+    sh(f"am start -a android.intent.action.SEND -t text/plain -n {NEW['package']}/.ShareActivity --es android.intent.extra.TEXT 'Remember the balloon'")
+    time.sleep(9)
+    open_notes()
+    tap(159, row)
+    time.sleep(1.5)
+    shot("47-websites")
+    tap(full, row)
+    time.sleep(3)
+    seen = screen_text()
+    check("a typed website is saved with its own title", "github.com" in seen and "GitHub" in seen)
+    check("a shared link is saved", 'text="VG"' in seen)
+    shot("48-websites-list")
+    press_text("Notes")
+    time.sleep(1.5)
+    check("shared text becomes a note", "Remember the balloon" in screen_text())
+
+    # Everything has to survive the app being killed.
+    disable(NEW)
+    sh(f"am start -n {NEW['package']}/.SettingsActivity")
+    time.sleep(4)
+    press_text("Notes")
+    time.sleep(3)
+    seen = screen_text()
+    check("notes survive a restart", all(n in seen for n in ("Milk and bread", "Airship ideas", "Remember the balloon")))
+    if press_text("Milk and bread"):
+        time.sleep(3)
+        shot("49-note-full-screen")
+    sh("input keyevent BACK; input keyevent BACK")
+    enable(NEW)
+    sh("settings put secure show_ime_with_hard_keyboard 0")
+    sh("input keyevent HOME")
+    time.sleep(1.5)
 
 
 def pick_apps():
@@ -327,6 +429,7 @@ def pick_apps():
     time.sleep(2)
     sh("uiautomator dump /sdcard/ui.xml")
     check("a website can be added", 'content-desc="Remove vg.no"' in sh("cat /sdcard/ui.xml"))
+    time.sleep(6)
     shot("29-site-added")
     sh("input keyevent HOME")
     time.sleep(1.5)

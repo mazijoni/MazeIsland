@@ -669,6 +669,119 @@ fn the_progress_bar_waves_only_while_playing() {
     assert_eq!(wave_height(&p), 0.0);
 }
 
+/// Opens the notes tab. Row of tabs at y 67, writing area below, footer at 266.
+fn notes(p: &mut Phone) {
+    p.event(ev::PAD, "Milk\nBread", &[0.0, 2.0]);
+    p.set(Set::double_tap, 6.0);
+    p.tap(MID, PILL_Y);
+    p.tap(MID, PILL_Y);
+    p.run(900.0);
+    assert!(p.open());
+    p.actions.clear();
+}
+
+#[test]
+fn notes_can_be_written_turned_and_deleted() {
+    let mut p = Phone::new();
+    notes(&mut p);
+    p.tap(MID, 150.0);
+    p.run(300.0);
+    assert_eq!(
+        (p.out[12] & 1, p.out[14]),
+        (1, 1),
+        "the writing field is up"
+    );
+    // Keys on the keyboard are touches outside the island.
+    p.state(state::KEYBOARD, 1.0);
+    p.island.touch(p.now, OUTSIDE, 0.0, 0.0);
+    p.run(60_000.0);
+    assert!(p.open() && p.out[12] & 1 == 1, "stays while typing");
+    p.tap(369.0, 67.0);
+    p.run(100.0);
+    assert_eq!(p.out[12] & 1, 0, "done");
+
+    p.tap(130.0, 266.0);
+    assert_eq!(p.did(act::PAD_GO), Some((1, 0.0)));
+    p.event(ev::PAD, "Second", &[1.0, 2.0]);
+    p.tap(379.0, 266.0);
+    assert_eq!(p.did(act::PAD_DELETE), None, "asks first");
+    p.tap(379.0, 266.0);
+    assert_eq!(p.did(act::PAD_DELETE), Some((1, 0.0)));
+    p.event(ev::PAD, "Milk", &[0.0, 1.0]);
+    p.tap(379.0, 266.0);
+    p.run(3500.0);
+    p.tap(379.0, 266.0);
+    assert_eq!(p.did(act::PAD_DELETE), None, "too late, asks again");
+
+    p.tap(379.0, 67.0);
+    p.run(100.0);
+    assert!(p.did(act::PAD_NEW).is_some());
+    assert_eq!(p.out[14], 1, "a new page is ready to write on");
+    p.state(state::KEYBOARD, 2.0);
+    p.island.touch(p.now, OUTSIDE, 0.0, 0.0);
+    p.run(600.0);
+    assert!(!p.open(), "keyboard put away: outside closes again");
+}
+
+#[test]
+fn websites_open_and_can_be_added() {
+    let mut p = Phone::new();
+    notes(&mut p);
+    for i in 0..4 {
+        p.event(ev::SITE, "VG\u{1f}vg.no", &[i as f64, 4.0, 20.0 + i as f64]);
+    }
+    p.tap(150.0, 67.0);
+    p.run(100.0);
+    p.tap(130.0, 266.0);
+    p.run(100.0);
+    p.tap(MID, 110.0);
+    assert_eq!(
+        p.did(act::SITE_OPEN),
+        Some((3, 0.0)),
+        "the fourth one, on the second sheet"
+    );
+    p.run(600.0);
+    assert!(!p.open());
+
+    p.tap(MID, PILL_Y);
+    p.tap(MID, PILL_Y);
+    p.run(900.0);
+    p.tap(379.0, 67.0);
+    p.run(100.0);
+    assert_eq!(p.out[14], 2);
+    p.event(ev::EDIT_DONE, "", &[]);
+    assert!(p.did(act::SITE_ADD).is_some());
+    p.event(ev::SITE, "", &[0.0, 0.0]);
+    p.run(100.0);
+}
+
+#[test]
+fn notes_stay_off_the_lock_screen() {
+    let mut p = Phone::new();
+    notes(&mut p);
+    p.state(state::LOCKED, 1.0);
+    p.run(600.0);
+    assert!(!p.open());
+    p.tap(MID, PILL_Y);
+    p.tap(MID, PILL_Y);
+    p.run(900.0);
+    assert!(!p.open());
+}
+
+#[test]
+fn the_keyboard_does_not_close_a_reply() {
+    let mut p = Phone::new();
+    p.set(Set::notes, 1.0);
+    p.event(ev::NOTE, "Sam\u{1f}Hi", &[9.0, 0.0, 0.0, 1.0]);
+    p.run(900.0);
+    let y = p.height() - 40.0;
+    p.tap(MID, y);
+    p.run(400.0);
+    p.island.touch(p.now, OUTSIDE, 0.0, 0.0);
+    p.run(400.0);
+    assert_eq!(p.out[12] & 1, 1);
+}
+
 /// Thirty thousand random events and touches, including nonsense values.
 #[test]
 fn survives_random_input() {
@@ -691,7 +804,7 @@ fn survives_random_input() {
     for _ in 0..30_000 {
         match rnd(4) {
             0 | 1 => {
-                let kind = rnd(16) as i32;
+                let kind = rnd(18) as i32;
                 let nums: Vec<f64> = (0..rnd(12))
                     .map(|i| match rnd(12) {
                         0 => odd[rnd(5) as usize],

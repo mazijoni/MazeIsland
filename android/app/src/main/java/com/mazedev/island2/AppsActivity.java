@@ -131,6 +131,25 @@ public final class AppsActivity extends Activity {
         load();
     }
 
+    /** A website's icon arrived. */
+    private final Runnable refresh = () -> {
+        icons.keySet().removeIf(Site::is);
+        showChosen();
+    };
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Web.listeners.add(refresh);
+        for (String s : chosen) if (Site.is(s)) Web.wantIcon(this, Site.read(s).url);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        Web.listeners.remove(refresh);
+    }
+
     private void load() {
         Hub.WORK.execute(() -> {
             List<App> apps = new ArrayList<>();

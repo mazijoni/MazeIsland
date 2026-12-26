@@ -11,6 +11,7 @@ pub enum Page {
     Media(i32),
     Activity(i32),
     Controls,
+    Notes,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -46,6 +47,7 @@ const PAUSED_CARD_MS: f64 = 3000.0;
 const RESUME_MS: f64 = 900_000.0;
 /// How far the pinhole's soft edge reaches, in hole sizes from the centre.
 pub(crate) const SOFT: f32 = 1.2;
+pub(crate) const SHEET: usize = 3;
 /// Window height while anything bigger than the pill is on screen.
 const TALL: f32 = 460.0;
 const NEVER: f64 = f64::INFINITY;
@@ -70,6 +72,7 @@ pub struct Island {
     pub(crate) alert: Option<Alert>,
     pub(crate) low: Low,
     pub(crate) apps: Vec<i32>,
+    pub(crate) pad: Pad,
 
     pub(crate) open: Option<Page>,
     /// Opened by an incoming call rather than by a tap.
@@ -139,6 +142,7 @@ impl Island {
             shade: rest,
             soft: rest,
             apps: Vec::new(),
+            pad: Pad::default(),
             open: None,
             auto_opened: false,
             note: None,
@@ -312,6 +316,24 @@ impl Island {
                 }
             }
             ev::APPS => self.apps = nums.iter().take(10).map(|&n| n as i32).collect(),
+            ev::PAD => {
+                (self.pad.index, self.pad.count) = (n(0).max(0.0) as usize, n(1).max(0.0) as usize);
+                self.pad.text = text.into();
+                self.pad.sure_until = 0.0;
+            }
+            ev::SITE => {
+                let (i, count) = (n(0).max(0.0) as usize, (n(1).max(0.0) as usize).min(60));
+                self.pad.sites.resize(count, SavedSite::default());
+                if let Some(site) = self.pad.sites.get_mut(i) {
+                    *site = SavedSite {
+                        title: words.next().unwrap_or("").into(),
+                        host: words.next().unwrap_or("").into(),
+                        image: n(2) as i32,
+                    };
+                }
+                self.pad.sheet = self.pad.sheet.min(self.sheets() - 1);
+            }
+            ev::EDIT_DONE => self.end_edit(),
             ev::CLOSE => self.close(),
             ev::OPEN => self.open_best(),
             _ => {}
@@ -402,6 +424,9 @@ impl Island {
             pages.extend(self.media.iter().map(|m| Page::Media(m.key)));
         }
         pages.push(Page::Controls);
+        if self.settings.on(Set::notebook) && !self.is(state::LOCKED) {
+            pages.push(Page::Notes);
+        }
         pages
     }
 
@@ -435,6 +460,23 @@ impl Island {
             items.first().copied().unwrap_or(Scene::Idle),
             items.get(1).copied(),
         )
+    }
+
+    /// Websites come three at a time.
+    pub(crate) fn sheets(&self) -> usize {
+        self.pad.sites.len().div_ceil(SHEET).max(1)
+    }
+
+    /// Finishes typing. A note is saved as it's typed; a website is only added here.
+    pub(crate) fn end_edit(&mut self) {
+        if self.pad.edit.take() == Some(Edit::Site) {
+            self.act(act::SITE_ADD, 0, 0.0);
+        }
+        self.touched_at = self.now;
+    }
+
+    pub(crate) fn typing(&self) -> bool {
+        self.replying || self.pad.edit.is_some()
     }
 
     pub(crate) fn pinhole(&self) -> bool {
@@ -481,6 +523,12 @@ impl Island {
         if self.note.is_some() && now >= self.note_deadline() {
             self.note = None;
         }
+        if self.open != Some(Page::Notes) {
+            (self.pad.edit, self.pad.sure_until) = (None, 0.0);
+        }
+        if self.pad.sure_until > 0.0 && now >= self.pad.sure_until {
+            self.pad.sure_until = 0.0;
+        }
         if self.open.is_some_and(|p| !self.pages().contains(&p))
             || (self.open.is_some() && now >= self.close_deadline())
         {
@@ -498,7 +546,7 @@ impl Island {
 
     fn close_deadline(&self) -> f64 {
         let seconds = self.settings.get(Set::auto_close) as f64;
-        let mut at = if seconds == 0.0 || self.auto_opened {
+        let mut at = if seconds == 0.0 || self.auto_opened || self.pad.edit.is_some() {
             NEVER
         } else {
             self.touched_at + seconds * 1000.0
@@ -707,6 +755,9 @@ impl Island {
         if self.open.is_some() {
             at = at.min(self.close_deadline());
         }
+        if self.pad.sure_until > 0.0 {
+            at = at.min(self.pad.sure_until);
+        }
         at = at.min(self.touch.wake());
         if visible {
             if let (Scene::Media(k), _) | (_, Some(Scene::Media(k))) = self.compact()
@@ -784,6 +835,12 @@ impl Island {
         h[12] |=
             (self.open.is_some() || self.note.is_some() || self.scene == Scene::Battery) as i32 * 2;
         h[13] = self.note.unwrap_or(0);
+        // Which field: 0 reply, 1 note, 2 website.
+        h[14] = match self.pad.edit {
+            None => 0,
+            Some(Edit::Page) => 1,
+            Some(Edit::Site) => 2,
+        };
         for (code, key, value) in self.pending.drain(..) {
             self.list.action(code, key, value);
         }

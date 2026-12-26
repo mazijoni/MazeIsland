@@ -48,6 +48,7 @@ final class Apps {
     static void send(Context c) {
         List<String> apps = chosen(c);
         int n = Math.min(MAX, apps.size());
+        for (String app : apps) if (Site.is(app)) Web.wantIcon(c, Site.read(app).url);
         double[] ids = new double[n];
         for (int i = 0; i < n; i++) ids[i] = FIRST_PICTURE + i;
         int size = Math.round(46 * c.getResources().getDisplayMetrics().density);
@@ -91,7 +92,10 @@ final class Apps {
 
     /** Null when the app is gone. */
     static Bitmap icon(Context c, String name, int size) {
-        if (Site.is(name)) return Site.read(name).icon(size);
+        if (Site.is(name)) {
+            Site s = Site.read(name);
+            return Site.icon(c, s.url, s.name, size);
+        }
         try {
             return draw(c.getPackageManager().getApplicationIcon(name), size);
         } catch (PackageManager.NameNotFoundException e) {

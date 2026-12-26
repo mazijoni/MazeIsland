@@ -148,7 +148,7 @@ final class MediaWatcher implements MediaSessionManager.OnActiveSessionsChangedL
     }
 
     private Bitmap open(String uri) {
-        // Only pictures shared on the phone. The app has no internet permission.
+        // Only pictures shared on the phone. Covers are never fetched from the internet.
         if (!uri.startsWith("content:")) return null;
         BitmapFactory.Options small = new BitmapFactory.Options();
         small.inSampleSize = 2;

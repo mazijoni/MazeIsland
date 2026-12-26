@@ -1,5 +1,8 @@
 package com.mazedev.island2;
 
+import android.content.ClipData;
+import android.content.ClipDescription;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
@@ -12,17 +15,24 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.os.Build;
 import android.os.SystemClock;
+import android.text.Editable;
 import android.text.InputType;
 import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.util.SparseArray;
+import android.util.TypedValue;
 import android.view.Choreographer;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.view.textclassifier.TextClassifier;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 
@@ -89,7 +99,6 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
     private final Matrix matrix = new Matrix();
     private final Paint.FontMetrics metrics = new Paint.FontMetrics();
 
-    private EditText reply;
     /** Left edge of the window on the screen, in dp. */
     float originX;
 
@@ -155,7 +164,7 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
         prepare();
         if (engine == 0) return;
         host.place(at(7), at(3), at(4), at(5), at(6), (words[12] & 1) != 0);
-        placeReply();
+        placeField();
         if ((words[12] & 4) != 0) invalidate();
         if (next == 0) schedule();
         else if (next > 0 && !queued) postDelayed(wake, next);
@@ -420,20 +429,23 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
         return super.dispatchKeyEvent(e);
     }
 
-    // ---- reply field ----
+    // ---- typing ----
 
-    private void placeReply() {
-        boolean show = (words[12] & 1) != 0;
-        if (!show) {
-            if (reply != null && reply.getVisibility() == VISIBLE) {
-                getContext().getSystemService(InputMethodManager.class).hideSoftInputFromWindow(getWindowToken(), 0);
-                reply.setVisibility(GONE);
-                reply.setText("");
-            }
-            return;
-        }
-        if (reply == null) reply = makeReply();
-        LayoutParams p = (LayoutParams) reply.getLayoutParams();
+    /** Which field the engine wants: a reply to a message, the open note, or a website's address. */
+    private static final int REPLY = 0, PAGE = 1, SITE = 2, NONE = -1;
+
+    private final EditText[] fields = new EditText[3];
+    private int typing = NONE;
+    private Notes.Page page;
+    private int keyboard;
+
+    private void placeField() {
+        int want = (words[12] & 1) != 0 ? words[14] : NONE;
+        if (typing != NONE && typing != want) hideField();
+        if (want == NONE) return;
+        if (fields[want] == null) fields[want] = makeField(want);
+        EditText field = fields[want];
+        LayoutParams p = (LayoutParams) field.getLayoutParams();
         int left = Math.round((at(8) - originX) * density), top = Math.round(at(9) * density);
         int width = Math.round((at(10) - at(8)) * density), height = Math.round((at(11) - at(9)) * density);
         if (p.leftMargin != left || p.topMargin != top || p.width != width || p.height != height) {
@@ -441,42 +453,125 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
             p.topMargin = top;
             p.width = width;
             p.height = height;
-            reply.setLayoutParams(p);
+            field.setLayoutParams(p);
         }
-        if (reply.getVisibility() != VISIBLE) {
-            reply.setVisibility(VISIBLE);
-            reply.requestFocus();
-            // The window only just became focusable; the keyboard needs a moment to accept it.
-            postDelayed(() -> {
-                if (reply.getVisibility() == VISIBLE) {
-                    getContext().getSystemService(InputMethodManager.class).showSoftInput(reply, 0);
-                }
-            }, 120);
+        if (typing == want && (want != PAGE || page == Notes.get(getContext()).current())) return;
+        if (want == PAGE) {
+            page = null; // Filling in the text isn't writing.
+            Notes.Page now = Notes.get(getContext()).current();
+            field.setText(now.text);
+            page = now;
+        } else {
+            field.setText("");
+        }
+        field.setSelection(field.length());
+        typing = want;
+        field.setVisibility(VISIBLE);
+        field.requestFocus();
+        // The window only just became focusable; the keyboard needs a moment to accept it.
+        postDelayed(() -> {
+            if (typing != want) return;
+            if (want == SITE) offerCopied(field);
+            input().showSoftInput(field, 0);
+        }, 120);
+    }
+
+    private void hideField() {
+        EditText field = fields[typing];
+        boolean wasPage = typing == PAGE;
+        typing = NONE;
+        page = null;
+        input().hideSoftInputFromWindow(getWindowToken(), 0);
+        field.setVisibility(GONE);
+        field.setText("");
+        if (wasPage) {
+            Notes.get(getContext()).changed();
+            Notes.get(getContext()).flush();
         }
     }
 
-    private EditText makeReply() {
+    /** A link that was just copied is most likely the one to save. */
+    private void offerCopied(EditText field) {
+        ClipboardManager clipboard = getContext().getSystemService(ClipboardManager.class);
+        ClipDescription about = clipboard.getPrimaryClipDescription();
+        if (field.length() > 0 || about == null || Build.VERSION.SDK_INT < 31) return;
+        // Looks at what kind of text it is first, so nothing but links is ever read.
+        if (about.getClassificationStatus() != ClipDescription.CLASSIFICATION_COMPLETE
+                || about.getConfidenceScore(TextClassifier.TYPE_URL) < 0.7f) {
+            return;
+        }
+        ClipData clip = clipboard.getPrimaryClip();
+        CharSequence text = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
+        if (text == null || Site.address(text.toString()) == null) return;
+        field.setText(text.toString().trim());
+        field.selectAll();
+    }
+
+    private InputMethodManager input() {
+        return getContext().getSystemService(InputMethodManager.class);
+    }
+
+    private EditText makeField(int which) {
         EditText e = new EditText(getContext());
         e.setBackground(null);
         e.setPadding(0, 0, 0, 0);
         e.setTextColor(0xFFFFFFFF);
         e.setHintTextColor(0x80FFFFFF);
-        e.setHint(R.string.reply_hint);
-        e.setTextSize(15);
-        e.setSingleLine(true);
-        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
-        e.setImeOptions(EditorInfo.IME_ACTION_SEND);
-        e.setOnEditorActionListener((v, id, key) -> {
-            host.act(Native.DO_NOTE_SEND, words[13], 0);
-            event(Native.CLOSE, "");
-            return true;
-        });
+        // Same size as the text the engine draws in this place.
+        e.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        if (which == PAGE) {
+            e.setHint(R.string.write_here);
+            e.setGravity(Gravity.TOP | Gravity.START);
+            e.setIncludeFontPadding(false);
+            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                    | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
+            e.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+            e.addTextChangedListener(new TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+                @Override
+                public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+                @Override
+                public void afterTextChanged(Editable s) {
+                    if (page != null) Notes.get(getContext()).write(page, s.toString());
+                }
+            });
+        } else {
+            boolean site = which == SITE;
+            e.setHint(site ? R.string.site_address : R.string.reply_hint);
+            e.setSingleLine(true);
+            e.setInputType(InputType.TYPE_CLASS_TEXT | (site ? InputType.TYPE_TEXT_VARIATION_URI
+                    : InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT));
+            e.setImeOptions((site ? EditorInfo.IME_ACTION_DONE : EditorInfo.IME_ACTION_SEND) | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+            e.setOnEditorActionListener((v, id, key) -> {
+                if (site) {
+                    event(Native.EDIT_DONE, "");
+                } else {
+                    host.act(Native.DO_NOTE_SEND, words[13], 0);
+                    event(Native.CLOSE, "");
+                }
+                return true;
+            });
+        }
         e.setVisibility(GONE);
         addView(e, new LayoutParams(1, 1));
         return e;
     }
 
-    String takeReply() {
-        return reply == null ? "" : reply.getText().toString().trim();
+    String typed() {
+        return typing == NONE ? "" : fields[typing].getText().toString();
+    }
+
+    @Override
+    public WindowInsets onApplyWindowInsets(WindowInsets insets) {
+        int now = insets.isVisible(WindowInsets.Type.ime()) ? 1 : 2;
+        // Not up yet and put away are different things: only the second lets a touch outside close the island.
+        if (now != keyboard && (now == 1 || keyboard == 1)) {
+            keyboard = now;
+            event(Native.STATE, "", Native.KEYBOARD, now);
+        }
+        return super.onApplyWindowInsets(insets);
     }
 }

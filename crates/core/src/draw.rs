@@ -2,9 +2,9 @@
 
 use crate::anim::{lerp, unlerp};
 use crate::icons::Icon;
-use crate::island::{Island, Page, SOFT, Scene};
+use crate::island::{Island, Page, SHEET, SOFT, Scene};
 use crate::list::{Align, List, Rect, Style};
-use crate::model::{Activity, AlertKind, Kind, Media, Note, clock, state};
+use crate::model::{Activity, AlertKind, Edit, Kind, Media, Note, clock, state};
 use crate::settings::Set;
 use crate::touch::Hit;
 
@@ -21,6 +21,9 @@ const PURPLE: u32 = 0xFFC7_72FE;
 const PAD: f32 = 18.0;
 /// Kept clear in the middle of the pill for the camera.
 const CAMERA: f32 = 40.0;
+/// The notes tab: where the writing area starts below the tabs, and how tall it is.
+const PAD_BOX: f32 = 44.0;
+const PAD_HEIGHT: f32 = 149.0;
 
 fn style(size: f32, weight: i32, color: u32) -> Style {
     Style {
@@ -101,6 +104,7 @@ impl Island {
                 let rows = self.apps.len().div_ceil(5) as f32;
                 104.0 + if rows > 0.0 { 6.0 + rows * 56.0 } else { 0.0 } + 14.0 + dots
             }
+            Scene::Open(Page::Notes) => 248.0 + dots,
             Scene::Open(Page::Activity(k)) => {
                 let a = self.activities.iter().find(|a| a.key == k);
                 let bar = a.is_some_and(|a| a.fraction(self.now).is_some());
@@ -236,6 +240,22 @@ impl Island {
         p.list.restore();
         p.list.restore();
         (self.list, self.hits) = (p.list, p.hits);
+        if let (Some(edit), Scene::Open(Page::Notes), true) =
+            (self.pad.edit, self.scene, self.fade >= 1.0)
+        {
+            let (sw, _, _) = self.size(self.scene);
+            let l = x - sw / 2.0 + PAD;
+            let top = y + self.pill() + 10.0 + PAD_BOX;
+            self.reply_box = Some(match edit {
+                Edit::Page => Rect::new(
+                    l + 14.0,
+                    top + 12.0,
+                    sw - 2.0 * PAD - 28.0,
+                    PAD_HEIGHT - 24.0,
+                ),
+                Edit::Site => Rect::new(l + 14.0, top + 6.0, sw - 2.0 * PAD - 28.0, 44.0),
+            });
+        }
         if self.replying
             && self.fade >= 1.0
             && let Scene::Note(_) = self.scene
@@ -403,6 +423,7 @@ impl Island {
                     Page::Media(k) => self.draw_player(p, k, inner, hero),
                     Page::Activity(k) => self.draw_activity(p, k, inner),
                     Page::Controls => self.draw_controls(p, inner),
+                    Page::Notes => self.draw_pad(p, inner),
                 }
                 self.draw_dots(p, page, a);
             }
@@ -895,6 +916,183 @@ impl Island {
                     Hit::NoteButton(key, i - replies),
                 );
             }
+        }
+    }
+
+    fn draw_pad(&self, p: &mut Paint, a: Rect) {
+        let pad = &self.pad;
+        let mut x = a.l;
+        for (label, w, sites) in [("Notes", 76.0, false), ("Websites", 98.0, true)] {
+            let r = Rect::new(x, a.t, w, 34.0);
+            let on = pad.on_sites == sites;
+            p.list.rect(r, 17.0, if on { INK } else { FAINT });
+            p.list.text(
+                label,
+                r.cx(),
+                r.cy(),
+                w - 12.0,
+                style(14.0, 600, if on { BLACK } else { INK }),
+                Align::Center,
+            );
+            p.hit(r.grow(3.0), Hit::PadTab(sites));
+            x += w + 8.0;
+        }
+        if pad.edit.is_some() {
+            let r = Rect::new(a.r - 48.0, a.t, 48.0, 34.0);
+            p.list.rect(r, 17.0, PURPLE);
+            p.list.icon(Icon::Check, r.cx(), r.cy(), 22.0, BLACK);
+            p.hit(r.grow(6.0), Hit::PadDone);
+        } else {
+            p.list.icon(Icon::Add, a.r - 14.0, a.t + 17.0, 27.0, INK);
+            p.hit(Rect::around(a.r - 14.0, a.t + 17.0, 44.0), Hit::PadNew);
+            p.list.icon(Icon::Full, a.r - 60.0, a.t + 17.0, 21.0, DIM);
+            p.hit(Rect::around(a.r - 60.0, a.t + 17.0, 44.0), Hit::PadFull);
+        }
+
+        let area = Rect::new(a.l, a.t + PAD_BOX, a.w(), PAD_HEIGHT);
+        let foot = area.b + 23.0;
+        if pad.on_sites {
+            self.draw_sites(p, area);
+        } else {
+            p.list.rect(area, 18.0, FAINT);
+            // While typing, Android's own text field is in this place.
+            if pad.edit.is_none() {
+                let (text, color) = if pad.text.trim().is_empty() {
+                    ("Tap to write", DIM)
+                } else {
+                    (pad.text.as_str(), INK)
+                };
+                p.list.block(
+                    text,
+                    area.l + 14.0,
+                    area.t + 12.0,
+                    area.w() - 28.0,
+                    7,
+                    style(15.0, 400, color),
+                );
+            }
+            p.hit(area, Hit::PadText);
+            let sure = pad.sure_until > 0.0;
+            if sure {
+                p.list.text(
+                    "Tap again to delete",
+                    a.r - 34.0,
+                    foot,
+                    150.0,
+                    style(13.0, 600, RED),
+                    Align::Right,
+                );
+            }
+            if pad.edit.is_none() && (pad.count > 1 || !pad.text.is_empty()) {
+                p.list.icon(
+                    Icon::Trash,
+                    a.r - 14.0,
+                    foot,
+                    22.0,
+                    if sure { RED } else { DIM },
+                );
+                p.hit(Rect::around(a.r - 14.0, foot, 40.0), Hit::PadDelete);
+            }
+        }
+        let (i, n) = if pad.on_sites {
+            (pad.sheet, self.sheets())
+        } else {
+            (pad.index, pad.count.max(1))
+        };
+        if n > 1 && pad.edit != Some(Edit::Site) {
+            let ends = |on: bool| if on { INK } else { 0x40FF_FFFF };
+            p.list.icon(Icon::Left, a.l + 12.0, foot, 26.0, ends(i > 0));
+            p.hit(Rect::around(a.l + 12.0, foot, 42.0), Hit::PadPrev);
+            p.list.text(
+                &format!("{} of {n}", i + 1),
+                a.l + 58.0,
+                foot,
+                64.0,
+                style(13.0, 600, DIM),
+                Align::Center,
+            );
+            p.list
+                .icon(Icon::Right, a.l + 104.0, foot, 26.0, ends(i + 1 < n));
+            p.hit(Rect::around(a.l + 104.0, foot, 42.0), Hit::PadNext);
+        }
+    }
+
+    fn draw_sites(&self, p: &mut Paint, area: Rect) {
+        let help = |p: &mut Paint, text: &str, y: f32| {
+            p.list.block(
+                text,
+                area.l + 14.0,
+                y,
+                area.w() - 28.0,
+                4,
+                style(14.0, 400, DIM),
+            );
+        };
+        if self.pad.edit == Some(Edit::Site) {
+            p.list
+                .rect(Rect::new(area.l, area.t + 6.0, area.w(), 44.0), 14.0, FAINT);
+            help(
+                p,
+                "Type or paste an address. You can also use Share in your browser and pick Maze Island 2.",
+                area.t + 62.0,
+            );
+            return;
+        }
+        if self.pad.sites.is_empty() {
+            p.list.rect(area, 18.0, FAINT);
+            p.list
+                .icon(Icon::Globe, area.cx(), area.t + 46.0, 34.0, DIM);
+            p.list.text(
+                "No websites saved yet",
+                area.cx(),
+                area.t + 84.0,
+                area.w() - 20.0,
+                style(15.0, 600, INK),
+                Align::Center,
+            );
+            p.list.text(
+                "Tap +, or Share from your browser",
+                area.cx(),
+                area.t + 107.0,
+                area.w() - 20.0,
+                style(13.0, 400, DIM),
+                Align::Center,
+            );
+            p.hit(area, Hit::PadNew);
+            return;
+        }
+        let first = self.pad.sheet * SHEET;
+        for (row, (i, site)) in self
+            .pad
+            .sites
+            .iter()
+            .enumerate()
+            .skip(first)
+            .take(SHEET)
+            .enumerate()
+        {
+            let r = Rect::new(area.l, area.t + row as f32 * 51.0, area.w(), 47.0);
+            p.list.rect(r, 14.0, FAINT);
+            p.list
+                .image(site.image, Rect::around(r.l + 26.0, r.cy(), 30.0), 15.0);
+            let x = r.l + 52.0;
+            p.list.text(
+                &site.title,
+                x,
+                r.t + 15.5,
+                r.r - x - 12.0,
+                style(15.0, 600, INK),
+                Align::Left,
+            );
+            p.list.text(
+                &site.host,
+                x,
+                r.t + 33.5,
+                r.r - x - 12.0,
+                style(12.5, 400, DIM),
+                Align::Left,
+            );
+            p.hit(r, Hit::SiteRow(i));
         }
     }
 

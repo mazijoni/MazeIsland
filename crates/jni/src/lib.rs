@@ -130,6 +130,21 @@ pub unsafe extern "system" fn Java_com_mazedev_island2_Native_schema(
     unsafe { jni!(env, NewString, text.as_ptr(), text.len() as jsize) }
 }
 
+/// A web page's title and icon addresses, one per line.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_com_mazedev_island2_Native_page(
+    env: Env,
+    _: jclass,
+    html: jstring,
+) -> jstring {
+    unsafe {
+        let text: Vec<u16> = maze_core::web::page(&string(env, html))
+            .encode_utf16()
+            .collect();
+        jni!(env, NewString, text.as_ptr(), text.len() as jsize)
+    }
+}
+
 /// Blurs the pixels in place and returns the accent colour.
 #[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_mazedev_island2_Native_art(
