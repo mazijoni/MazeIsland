@@ -40,6 +40,14 @@ public final class IslandService extends AccessibilityService implements IslandV
         params.setFitInsetsTypes(0);
         params.setTitle("Maze Island");
         params.windowAnimations = 0;
+        // Android keeps the touch area only once the window really has its size, which on a busy phone can take a while.
+        view.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol || b - t != ob - ot) {
+                Hub.MAIN.removeCallbacks(sendRegion);
+                Hub.MAIN.postDelayed(sendRegion, 50);
+                Hub.MAIN.postDelayed(sendRegion, 1000);
+            }
+        });
         windows.addView(view, params);
 
         Hub.island = this;

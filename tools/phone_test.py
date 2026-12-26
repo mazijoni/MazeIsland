@@ -146,7 +146,16 @@ def functions():
     sh("input keyevent HOME")
     time.sleep(2)
     check("the island is on screen", 20 < island_height() < 100)
-    check(f"touches beside the pill reach the app below ({touch_area()} of {width} px taken)", 0 < touch_area() < width / 2)
+    # Several fresh starts: this has gone wrong only now and then.
+    areas = []
+    for _ in range(6):
+        areas.append(touch_area())
+        if not areas[-1]:
+            say("     " + sh("dumpsys input | grep 'Maze Island'")[:700])
+        sh("settings put secure enabled_accessibility_services ''")
+        time.sleep(1.5)
+        enable(NEW)
+    check(f"touches beside the pill reach the app below ({areas} of {width} px taken)", all(0 < a < width / 2 for a in areas))
     check("it can't use the internet", "android.permission.INTERNET" not in sh(f"dumpsys package {NEW['package']}"))
     shot("01-idle")
 
