@@ -264,6 +264,24 @@ fn tap_opens_at_once_without_a_double_tap_action() {
 }
 
 #[test]
+fn swiping_down_opens_even_when_android_takes_the_gesture() {
+    let mut p = Phone::new();
+    p.event(ev::ACTIVITY, "Timer", &[5.0, 0.0, 0.0, 0.0, 300_000.0, 1.0, -1.0]);
+    p.run(700.0);
+    p.swipe((MID, PILL_Y), (MID, 120.0));
+    assert!(p.open());
+    p.event(ev::CLOSE, "", &[]);
+    p.run(700.0);
+    // Android watches the top edge too, and may cancel the touch halfway.
+    p.island.touch(p.now, DOWN, MID, PILL_Y);
+    p.run(16.0);
+    p.island.touch(p.now, MOVE, MID, PILL_Y + 40.0);
+    p.island.touch(p.now, CANCEL, MID, PILL_Y + 40.0);
+    p.run(700.0);
+    assert!(p.open());
+}
+
+#[test]
 fn double_tap_toggles_the_torch() {
     let mut p = Phone::new();
     p.tap(MID, PILL_Y);

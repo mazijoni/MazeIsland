@@ -68,6 +68,12 @@ def island_height():
     return int(m[1]) / density if m else 0
 
 
+def touch_area():
+    """How wide the part of the island that takes touches is, in pixels."""
+    m = re.search(r"Maze Island[^\n]*?touchableRegion=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", sh("dumpsys input"))
+    return max(0, int(m[3]) - max(0, int(m[1]))) if m else 0
+
+
 def enable(app):
     sh(f"settings put secure enabled_accessibility_services {app['package']}/{app['island']}")
     sh("settings put secure accessibility_enabled 1")
@@ -119,10 +125,11 @@ def functions():
     sh("input keyevent HOME")
     time.sleep(2)
     check("the island is on screen", 20 < island_height() < 100)
+    check(f"touches beside the pill reach the app below ({touch_area()} of {width} px taken)", 0 < touch_area() < width / 2)
     check("it can't use the internet", "android.permission.INTERNET" not in sh(f"dumpsys package {NEW['package']}"))
     shot("01-idle")
 
-    fake("song")
+    fake("song", 6)
     shot("02-song")
     # A tap waits a moment in case it's a double tap, so give the card time to open.
     tap(W / 2, 24)
@@ -150,6 +157,7 @@ def functions():
     shot("04-timer-and-song")
     swipe(W / 2, 24, W / 2, 120)
     time.sleep(1.2)
+    check("pulling the pill down opens it", island_height() > 300)
     shot("05-timer-card")
     swipe(300, 80, 100, 80)
     time.sleep(1)
@@ -188,7 +196,7 @@ def functions():
     shot("10-settings-more")
     sh("input keyevent HOME")
     time.sleep(1)
-    fake("message", 1.8)
+    fake("message", 3)
     check("messages open once turned on", island_height() > 300)
     shot("11-real-message")
     # The row of buttons is under two lines of text.
@@ -208,9 +216,11 @@ def functions():
     time.sleep(2)
     shot("13-lock-screen")
     sh("wm dismiss-keyguard")
+    sh("am start -a android.settings.SETTINGS")
     sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1")
     time.sleep(3)
     shot("14-landscape")
+    check("hidden in landscape", "mCurrentRotation=ROTATION_90" not in sh("dumpsys window displays") or touch_area() == 0)
     sh("settings put system user_rotation 0")
     time.sleep(2)
     crashes = [l for l in adb("logcat", "-d", "-b", "crash").splitlines() if "mazedev.island2" in l]

@@ -52,6 +52,10 @@ pub struct Touch {
 }
 
 impl Touch {
+    fn travelled(&self) -> (f32, f32) {
+        (self.at.0 - self.start.0, self.at.1 - self.start.1)
+    }
+
     pub fn dragging(&self, hit: Hit) -> bool {
         self.drag.is_some_and(|d| d.1 == hit)
     }
@@ -96,11 +100,28 @@ impl Island {
                 self.released();
                 self.let_go();
             }
-            CANCEL => self.let_go(),
+            CANCEL => {
+                // Android watches the top edge for its own swipe and takes the touch away partway through one.
+                let (dx, dy) = self.touch.travelled();
+                if self.touch.moved && dy > SLOP && dy > dx.abs() {
+                    self.pull_open();
+                }
+                self.let_go();
+            }
             OUTSIDE => self.close(),
             _ => {}
         }
         self.touched_at = self.now;
+    }
+
+    fn pull_open(&mut self) {
+        if self.scene.is_card() || self.touch.drag.is_some() || self.touch.long_done {
+            return;
+        }
+        self.open_best();
+        self.haptic(false);
+        // The rest of this gesture belongs to nothing.
+        self.touch.long_done = true;
     }
 
     fn let_go(&mut self) {
@@ -144,6 +165,8 @@ impl Island {
                 Hit::Seek(_) => self.touch.seek = Some(unlerp(r.l, r.r, x)),
                 _ => {}
             }
+        } else if dy > 2.0 * SLOP && dy > dx.abs() {
+            self.pull_open();
         } else if dx.abs() > dy.abs() && !self.touch.long_done {
             self.nudge.snap(match self.scene {
                 Scene::Note(_) if !self.replying => dx,
@@ -185,7 +208,7 @@ impl Island {
 
     fn released(&mut self) {
         let t = &self.touch;
-        let (dx, dy) = (t.at.0 - t.start.0, t.at.1 - t.start.1);
+        let (dx, dy) = t.travelled();
         if t.long_done {
             return;
         }
@@ -232,10 +255,7 @@ impl Island {
                 );
                 self.haptic(true);
             }
-            s if !s.is_card() && !sideways && dy > 10.0 => {
-                self.open_best();
-                self.haptic(false);
-            }
+            _ if !sideways && dy > SLOP => self.pull_open(),
             _ => {}
         }
     }
