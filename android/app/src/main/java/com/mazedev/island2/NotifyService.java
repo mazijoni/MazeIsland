@@ -9,6 +9,7 @@ import android.app.RemoteInput;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
@@ -244,7 +245,7 @@ public final class NotifyService extends NotificationListenerService {
         // Android's own battery warnings: the island has a nicer one, and the two would cover each other.
         String from = s.getPackageName();
         if ((from.equals("com.android.systemui") || from.equals("com.google.android.flipendo")) && enabled("low_battery")
-                && getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) <= 20) {
+                && batteryLevel() <= 20) {
             return;
         }
         // Only what Android would pop up itself, and never through Do Not Disturb.
@@ -272,6 +273,11 @@ public final class NotifyService extends NotificationListenerService {
         StringBuilder words = new StringBuilder(title).append(Native.SEP).append(text);
         for (String l : e.labels) words.append(Native.SEP).append(l);
         Hub.event(Native.NOTE, words.toString(), e.key, e.key * 4 + 3, color(n), e.reply != null ? 1 : 0);
+    }
+
+    private int batteryLevel() {
+        Intent i = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        return i == null ? 100 : i.getIntExtra(BatteryManager.EXTRA_LEVEL, 100);
     }
 
     private boolean enabled(String key) {

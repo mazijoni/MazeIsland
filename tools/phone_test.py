@@ -349,8 +349,8 @@ def low_battery():
     # Camera centre 24, half the hole 13, then the text; the button is the last 42 dp.
     tap(W / 2, 24 + 13 + 14 + 58 + 54 - 21)
     time.sleep(3)
-    top = sh("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'")
-    check(f"the button opens Battery Saver ({top.strip()[-70:]})", "settings" in top.lower())
+    # The page itself crashes on emulators: they lack the Extreme Battery Saver part that Pixels have.
+    check("the button opens Battery Saver", "START u0 {act=android.settings.BATTERY_SAVER_SETTINGS" in adb("logcat", "-d"))
     shot("26-saver-settings")
     sh("dumpsys battery reset")
     sh("input keyevent HOME")
