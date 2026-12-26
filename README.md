@@ -6,6 +6,7 @@ This branch shares no code with the Kotlin version on `main`.
 ![The player and the quick controls](docs/cards.jpg)
 ![A timer and an incoming call](docs/live.jpg)
 ![Closed as a pinhole over a corner camera, and with a song](docs/pinhole.jpg)
+![The low battery warning, and gray shortcuts](docs/battery.jpg)
 
 ## What it does
 

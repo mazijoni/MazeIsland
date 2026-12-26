@@ -54,8 +54,6 @@ jobs:
   phone:
     needs: build
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -82,11 +80,3 @@ jobs:
         with:
           name: phone
           path: shots/
-      # Temporary, while developing.
-      - name: Hand over the results
-        if: always()
-        run: |
-          mkdir -p shots && cp MazeIsland2.apk shots/ && cd shots
-          git init -q -b results . && git add -A
-          git -c user.name=ci -c user.email=ci@localhost commit -qm "Results for ${{ github.sha }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" results:rust-rewrite-ci
