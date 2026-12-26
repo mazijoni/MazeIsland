@@ -4,9 +4,12 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -37,6 +40,13 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
     }
 
     private static final int SLOTS = 128;
+    private static final ColorMatrixColorFilter GRAY;
+
+    static {
+        ColorMatrix m = new ColorMatrix();
+        m.setSaturation(0);
+        GRAY = new ColorMatrixColorFilter(m);
+    }
 
     /** Text as the engine numbered it, with its measured form kept until the text or size changes. */
     private static final class Slot {
@@ -69,6 +79,7 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
     private final Slot[] slots = new Slot[SLOTS];
     private final SparseArray<Path> icons = new SparseArray<>();
     private final SparseArray<Picture> pictures = new SparseArray<>();
+    private final SparseArray<Paint> glows = new SparseArray<>();
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint type = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
@@ -232,7 +243,7 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
                     break;
                 case 6:
                     image(c, i);
-                    i += 8;
+                    i += 9;
                     break;
                 case 7: {
                     Path icon = icons.get(words[i + 1]);
@@ -261,11 +272,37 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
                     c.drawArc(at(i + 1), at(i + 2), at(i + 3), at(i + 4), at(i + 5), at(i + 6), false, stroke);
                     i += 9;
                     break;
+                case 11:
+                    c.save();
+                    c.translate(at(i + 1), at(i + 2));
+                    c.scale(at(i + 3), at(i + 4));
+                    Paint glow = glow(words[i + 5]);
+                    glow.setAlpha(Math.round(at(i + 6) * 255));
+                    c.drawRect(-1, -1, 1, 1, glow);
+                    c.restore();
+                    i += 7;
+                    break;
                 default:
                     i = end;
             }
         }
         c.restore();
+    }
+
+    /** Solid black out to the core, then a smooth fade. Drawn one unit in size and stretched, so one gradient fits all. */
+    private Paint glow(int coreBits) {
+        Paint p = glows.get(coreBits);
+        if (p == null) {
+            float core = Float.intBitsToFloat(coreBits), rest = 1 - core;
+            p = new Paint(Paint.DITHER_FLAG);
+            p.setShader(new RadialGradient(0, 0, 1,
+                    new int[]{0xFF000000, 0xFF000000, 0xD7000000, 0x80000000, 0x28000000, 0},
+                    new float[]{0, core, core + rest * 0.25f, core + rest * 0.5f, core + rest * 0.75f, 1},
+                    Shader.TileMode.CLAMP));
+            if (glows.size() > 8) glows.clear();
+            glows.put(coreBits, p);
+        }
+        return p;
     }
 
     private void image(Canvas c, int i) {
@@ -277,6 +314,7 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
         matrix.postTranslate((l + r - p.width * scale) / 2, (t + b - p.height * scale) / 2);
         p.shader.setLocalMatrix(matrix);
         p.paint.setAlpha(Math.round(at(i + 7) * 255));
+        p.paint.setColorFilter(words[i + 8] != 0 ? GRAY : null);
         c.drawRoundRect(l, t, r, b, at(i + 6), at(i + 6), p.paint);
     }
 

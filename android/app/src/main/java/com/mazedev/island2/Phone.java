@@ -20,6 +20,7 @@ import android.os.PowerManager;
 import android.provider.Settings;
 import android.text.format.DateFormat;
 
+import java.time.Duration;
 import java.util.Date;
 
 /** The phone's own state: battery, sound, brightness, torch and so on. Tells the engine about changes and applies its wishes. */
@@ -30,9 +31,10 @@ final class Phone {
     private final AudioManager audio;
     private final CameraManager camera;
     private final NotificationManager notifications;
+    private final PowerManager power;
     private String torch;
     private int torchMax = 1;
-    private int ringer = -1, dnd = -1, battery = -1, charging = -1;
+    private int ringer = -1, dnd = -1, battery = -1, charging = -1, saver = -1;
     private boolean devicesKnown;
 
     Phone(Context c) {
@@ -40,6 +42,7 @@ final class Phone {
         audio = c.getSystemService(AudioManager.class);
         camera = c.getSystemService(CameraManager.class);
         notifications = c.getSystemService(NotificationManager.class);
+        power = c.getSystemService(PowerManager.class);
     }
 
     void start() {
@@ -48,6 +51,7 @@ final class Phone {
         f.addAction(Intent.ACTION_SCREEN_OFF);
         f.addAction(Intent.ACTION_USER_PRESENT);
         f.addAction(Intent.ACTION_BATTERY_CHANGED);
+        f.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
         f.addAction(Intent.ACTION_TIME_TICK);
         f.addAction(Intent.ACTION_TIME_CHANGED);
         f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
@@ -60,11 +64,12 @@ final class Phone {
         audio.registerAudioDeviceCallback(devices, Hub.MAIN);
         findTorch();
         camera.registerTorchCallback(torchState, Hub.MAIN);
-        state(Native.SCREEN_ON, context.getSystemService(PowerManager.class).isInteractive() ? 1 : 0);
+        state(Native.SCREEN_ON, power.isInteractive() ? 1 : 0);
         sendClock();
         sendVolume();
         sendSettings();
         sendSound();
+        sendSaver();
     }
 
     void stop() {
@@ -96,6 +101,9 @@ final class Phone {
                 case Intent.ACTION_BATTERY_CHANGED:
                     sendBattery(i);
                     break;
+                case PowerManager.ACTION_POWER_SAVE_MODE_CHANGED:
+                    sendSaver();
+                    break;
                 case VOLUME_CHANGED:
                     sendVolume();
                     break;
@@ -120,12 +128,31 @@ final class Phone {
     private void sendBattery(Intent i) {
         int level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 / Math.max(1, i.getIntExtra(BatteryManager.EXTRA_SCALE, 100));
         int plugged = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0 ? 1 : 0;
-        if (level != battery) state(Native.BATTERY, level);
+        // Charging first: the engine warns about a low level only when it's on battery.
         if (plugged != charging) state(Native.CHARGING, plugged);
+        if (level != battery) {
+            if (level <= 21) state(Native.TIME_LEFT, plugged == 1 ? 0 : minutesLeft());
+            state(Native.BATTERY, level);
+        }
         if (charging == 0 && plugged == 1) alert(Native.ALERT_CHARGING, level, R.string.charging);
-        else if (battery > 15 && level <= 15 && plugged == 0) alert(Native.ALERT_LOW, level, R.string.low_battery);
         battery = level;
         charging = plugged;
+    }
+
+    /** Android's own guess, the one Pixels show in the battery settings. 0 when it has none yet. */
+    private long minutesLeft() {
+        if (Build.VERSION.SDK_INT < 31) return 0;
+        Duration left = power.getBatteryDischargePrediction();
+        return left == null ? 0 : left.toMinutes();
+    }
+
+    /** Extreme Battery Saver runs on top of the normal one, so this covers both. */
+    private void sendSaver() {
+        int on = power.isPowerSaveMode() ? 1 : 0;
+        if (on == saver) return;
+        if (saver >= 0) alert(Native.ALERT_SAVER, on, R.string.battery_saver);
+        saver = on;
+        state(Native.SAVER, on);
     }
 
     private void alert(int kind, int value, int label) {

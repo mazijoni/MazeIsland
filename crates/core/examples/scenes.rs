@@ -140,6 +140,27 @@ fn main() {
         r.ev(ev::SETTING, "", &[closed, 1.]);
         r.run(800.)
     });
+    for (name, ms, saver) in [
+        ("low battery 250 ms", 250., 0.),
+        ("low battery", 1800., 0.),
+        ("low, saver on", 1800., 1.),
+    ] {
+        scene(name, move |r| {
+            r.ev(ev::STATE, "", &[state::SAVER as f64, saver]);
+            r.ev(ev::STATE, "", &[state::TIME_LEFT as f64, 80.]);
+            r.ev(ev::ALERT, "", &[1., if saver > 0. { 10. } else { 20. }]);
+            r.run(ms)
+        });
+    }
+    scene("gray apps", |r| {
+        r.ev(
+            ev::SETTING,
+            "",
+            &[maze_core::settings::Set::gray_apps as usize as f64, 1.],
+        );
+        r.ev(ev::OPEN, "", &[]);
+        r.run(900.)
+    });
     scene("music", |r| {
         r.song(true);
         r.run(700.)

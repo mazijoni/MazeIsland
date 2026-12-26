@@ -1,6 +1,7 @@
 package com.mazedev.island2;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.pm.ResolveInfo;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
@@ -14,6 +15,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction;
 import android.view.inputmethod.EditorInfo;
@@ -33,7 +35,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Picks the island's shortcuts: the chosen ones on top, laid out like in the island, and every app below. Saves as you go. */
+/** Picks the island's shortcuts, apps and websites: the chosen ones on top, laid out like in the island, and every app below. Saves as you go. */
 public final class AppsActivity extends Activity {
     private static final int COLUMNS = 5;
 
@@ -94,9 +96,15 @@ public final class AppsActivity extends Activity {
                 filter();
             }
         });
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
-        p.setMargins(dp(20), 0, dp(20), dp(8));
-        root.addView(search, p);
+        LinearLayout bar = new LinearLayout(this);
+        bar.setPadding(dp(20), 0, dp(20), dp(8));
+        bar.addView(search, new LinearLayout.LayoutParams(0, dp(48), 1));
+        TextView site = Ui.text(this, getString(R.string.add_site), 15, Ui.ACCENT);
+        site.setGravity(Gravity.CENTER);
+        site.setPadding(dp(16), 0, 0, 0);
+        Ui.clickable(site, v -> askSite());
+        bar.addView(site, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
+        root.addView(bar);
 
         empty = Ui.text(this, getString(R.string.loading), 15, Ui.DIM);
         empty.setPadding(dp(20), dp(16), dp(20), dp(16));
@@ -161,12 +169,58 @@ public final class AppsActivity extends Activity {
         adapter.notifyDataSetChanged();
     }
 
-    private void toggle(String app) {
-        if (!chosen.remove(app)) {
-            if (chosen.size() >= Apps.MAX) {
-                Toast.makeText(this, getString(R.string.pick_apps_max, Apps.MAX), Toast.LENGTH_SHORT).show();
+    private boolean full() {
+        if (chosen.size() < Apps.MAX) return false;
+        Toast.makeText(this, getString(R.string.pick_apps_max, Apps.MAX), Toast.LENGTH_SHORT).show();
+        return true;
+    }
+
+    private void askSite() {
+        if (full()) return;
+        String typed = search.getText().toString().trim();
+        EditText address = field(R.string.site_address, InputType.TYPE_TEXT_VARIATION_URI);
+        EditText name = field(R.string.site_name, InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        // Someone may have typed the address in the search box first.
+        if (typed.contains(".")) address.setText(typed);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+        box.addView(address);
+        box.addView(name);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.add_site_title)
+                .setView(box)
+                .setPositiveButton(R.string.add, null)
+                .setNegativeButton(android.R.string.cancel, null)
+                .create();
+        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+        dialog.show();
+        address.requestFocus();
+        // Set here, so a wrong address keeps the dialog open.
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String shortcut = Site.shortcut(address.getText().toString(), name.getText().toString());
+            if (shortcut == null) {
+                address.setError(getString(R.string.site_wrong));
                 return;
             }
+            if (!chosen.contains(shortcut)) chosen.add(shortcut);
+            search.setText("");
+            save();
+            dialog.dismiss();
+        });
+    }
+
+    private EditText field(int hint, int type) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setSingleLine(true);
+        e.setInputType(InputType.TYPE_CLASS_TEXT | type);
+        return e;
+    }
+
+    private void toggle(String app) {
+        if (!chosen.remove(app)) {
+            if (full()) return;
             chosen.add(app);
             // Ready to look for the next one.
             if (search.length() > 0) search.setText("");

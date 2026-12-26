@@ -20,23 +20,38 @@ pub enum Scene {
     Activity(i32),
     Torch,
     Alert,
+    Battery,
     Note(i32),
     Open(Page),
 }
 
 impl Scene {
     pub fn is_card(self) -> bool {
-        matches!(self, Scene::Note(_) | Scene::Open(_))
+        matches!(self, Scene::Note(_) | Scene::Open(_) | Scene::Battery)
     }
 }
 
 const ALERT_MS: f64 = 2600.0;
 const NOTE_MS: f64 = 5500.0;
+const LOW_MS: f64 = 9000.0;
+/// The same moments Pixels remind you at, plus a last one.
+const LOW_AT: [f32; 3] = [20.0, 10.0, 5.0];
 /// A paused song stays in the pill this long.
 const PAUSED_MS: f64 = 60_000.0;
+/// How far the pinhole's soft edge reaches, in hole sizes from the centre.
+pub(crate) const SOFT: f32 = 1.2;
 /// Window height while anything bigger than the pill is on screen.
 const TALL: f32 = 460.0;
 const NEVER: f64 = f64::INFINITY;
+
+/// The low battery notification. It waits its turn: the time only runs once it's really on screen.
+#[derive(Default)]
+pub(crate) struct Low {
+    pub on: bool,
+    pub level: f32,
+    seen: bool,
+    until: f64,
+}
 
 pub struct Island {
     pub settings: Settings,
@@ -47,6 +62,7 @@ pub struct Island {
     pub(crate) activities: Vec<Activity>,
     pub(crate) notes: Vec<Note>,
     pub(crate) alert: Option<Alert>,
+    pub(crate) low: Low,
     pub(crate) apps: Vec<i32>,
 
     pub(crate) open: Option<Page>,
@@ -70,6 +86,9 @@ pub struct Island {
     pub(crate) press: Spring,
     pub(crate) nudge: Spring,
     pub(crate) shown: Spring,
+    /// The low battery notification's darkness, and the soft edge of a closed pinhole.
+    pub(crate) shade: Spring,
+    pub(crate) soft: Spring,
     placed: bool,
 
     pub(crate) touch: Touch,
@@ -107,6 +126,9 @@ impl Island {
             activities: Vec::new(),
             notes: Vec::new(),
             alert: None,
+            low: Low::default(),
+            shade: rest,
+            soft: rest,
             apps: Vec::new(),
             open: None,
             auto_opened: false,
@@ -259,13 +281,15 @@ impl Island {
             ev::NOTE_GONE => {
                 self.notes.retain(|n| n.key != key);
             }
+            // Low battery comes from the battery level by itself; this is for the "try it" button.
+            ev::ALERT if key == 1 => self.warn_low(n(1) as f32),
             ev::ALERT => {
                 let kind = match key {
                     0 => AlertKind::Charging,
-                    1 => AlertKind::LowBattery,
                     2 => AlertKind::Ringer,
                     3 => AlertKind::Dnd,
-                    _ => AlertKind::Headphones,
+                    4 => AlertKind::Headphones,
+                    _ => AlertKind::Saver,
                 };
                 if self.settings.on(Set::alerts) {
                     self.alert = Some(Alert {
@@ -291,13 +315,33 @@ impl Island {
             state::TORCH => value > 0.0 && self.touch.dragging(Hit::TorchLevel),
             _ => false,
         };
+        let old = self.state.get(which).copied().unwrap_or(0.0);
         if which < state::COUNT && !held {
             self.state[which] = value;
+        }
+        if which == state::BATTERY {
+            let crossed = LOW_AT.iter().any(|&at| old > at && value <= at);
+            if crossed && !self.is(state::CHARGING) && self.settings.on(Set::low_battery) {
+                self.warn_low(value);
+            } else if self.low.on && value <= LOW_AT[0] {
+                self.low.level = value;
+            }
+        }
+        if which == state::CHARGING && value != 0.0 {
+            self.low.on = false;
         }
         if which == state::SCREEN_ON && value == 0.0 {
             self.close();
             self.alert = None;
         }
+    }
+
+    fn warn_low(&mut self, level: f32) {
+        self.low = Low {
+            on: true,
+            level: level.clamp(0.0, 100.0),
+            ..Low::default()
+        };
     }
 
     pub(crate) fn is(&self, which: usize) -> bool {
@@ -307,12 +351,14 @@ impl Island {
     // ---- what to show ----
 
     pub(crate) fn close(&mut self) {
+        self.low.on &= !self.low.seen;
         (self.open, self.note, self.replying, self.auto_opened) = (None, None, false, false);
     }
 
     pub(crate) fn open_page(&mut self, page: Page) {
         (self.open, self.note, self.replying, self.auto_opened) = (Some(page), None, false, false);
         self.alert = None;
+        self.low.on &= !self.low.seen;
         self.touched_at = self.now;
     }
 
@@ -370,6 +416,18 @@ impl Island {
         )
     }
 
+    pub(crate) fn pinhole(&self) -> bool {
+        self.settings.on(Set::closed)
+    }
+
+    /// The middle of the camera.
+    pub(crate) fn camera(&self) -> (f32, f32) {
+        let x = self.screen / 2.0 + self.settings.get(Set::offset_x);
+        let hole = self.settings.get(Set::hole);
+        let y = self.settings.get(Set::offset_y) + self.pill() / 2.0;
+        (x, y.max(hole / 2.0))
+    }
+
     fn visible(&self) -> bool {
         self.is(state::SCREEN_ON)
             && (self.settings.on(Set::lock_screen) || !self.is(state::LOCKED))
@@ -383,6 +441,10 @@ impl Island {
         }
         if self.touch.down {
             self.touched_at = now;
+            self.low.until = self.low.until.max(now + 3000.0);
+        }
+        if self.low.on && self.low.seen && now >= self.low.until {
+            self.low.on = false;
         }
         if self
             .note
@@ -443,6 +505,8 @@ impl Island {
             Scene::Note(key)
         } else if let Some(page) = self.open {
             Scene::Open(page)
+        } else if self.low.on {
+            Scene::Battery
         } else if self.alert.is_some() {
             Scene::Alert
         } else {
@@ -451,6 +515,9 @@ impl Island {
         self.go(target);
 
         let visible = self.visible();
+        if self.scene == Scene::Battery && visible && !self.low.seen {
+            (self.low.seen, self.low.until) = (true, self.now + LOW_MS);
+        }
         let empty = self.scene == Scene::Idle && !self.settings.on(Set::idle_pill);
         self.shown.target = if visible && !empty { 100.0 } else { 0.0 };
         let (w, h, r) = self.size(self.scene);
@@ -463,7 +530,7 @@ impl Island {
             wanted.clamp(margin, self.screen - margin)
         };
         self.y.target = self.settings.get(Set::offset_y);
-        if self.scene == Scene::Idle {
+        if matches!(self.scene, Scene::Idle | Scene::Battery) {
             // A pinhole shares its centre with the pill it grows into.
             self.y.target = (self.y.target + (self.pill() - h) / 2.0).max(0.0);
         }
@@ -510,6 +577,14 @@ impl Island {
         self.press.step(dt, Tune::new(0.22, 0.8));
         self.nudge.step(dt, Tune::new(0.35, 0.6));
         self.shown.step(dt, Tune::new(0.3, 1.0));
+        let low = self.scene == Scene::Battery;
+        self.shade.target = if low { 100.0 } else { 0.0 };
+        // Darkness comes on slowly and leaves faster.
+        self.shade
+            .step(dt, Tune::new(if low { 1.1 } else { 0.5 }, 1.0));
+        let soft = self.scene == Scene::Idle && self.pinhole() && self.settings.on(Set::blend);
+        self.soft.target = if soft { 100.0 } else { 0.0 };
+        self.soft.step(dt, Tune::new(0.5, 1.0));
         self.fade = (self.fade + dt / 0.24).min(1.0);
 
         self.reply_box = None;
@@ -529,6 +604,8 @@ impl Island {
                 &self.press,
                 &self.nudge,
                 &self.shown,
+                &self.shade,
+                &self.soft,
             ]
             .iter()
             .any(|s| s.moving());
@@ -582,6 +659,9 @@ impl Island {
         if let Some(a) = &self.alert {
             at = at.min(a.until);
         }
+        if self.low.on && self.low.seen {
+            at = at.min(self.low.until);
+        }
         if self.note.is_some() {
             at = at.min(self.note_deadline());
         }
@@ -598,7 +678,7 @@ impl Island {
             match self.scene {
                 Scene::Media(k) | Scene::Open(Page::Media(k)) => {
                     if let Some(m) = self.media.iter().find(|m| m.key == k && m.playing) {
-                        if self.settings.on(Set::equalizer) {
+                        if self.settings.on(Set::equalizer) && !self.is(state::SAVER) {
                             at = at.min(now + 66.0);
                         } else if self.scene.is_card() {
                             at = at.min(now + 1000.0 - m.position(now) % 1000.0);
@@ -643,9 +723,16 @@ impl Island {
             Rect::default()
         };
         [h[3], h[4], h[5], h[6]] = [f(touch.l), f(touch.t), f(touch.r), f(touch.b)];
-        let calm = !self.scene.is_card() && self.h.value <= self.h.target + 0.1;
+        let calm =
+            !self.scene.is_card() && self.shade.value == 0.0 && self.h.value <= self.h.target + 0.1;
         h[7] = f(if calm {
-            self.settings.get(Set::offset_y) + self.pill().max(self.h.target) + 14.0
+            let pill = self.settings.get(Set::offset_y) + self.pill().max(self.h.target) + 14.0;
+            let (_, y) = self.camera();
+            pill.max(if self.pinhole() {
+                y + self.settings.get(Set::hole) * SOFT + 2.0
+            } else {
+                0.0
+            })
         } else {
             TALL
         });
@@ -653,7 +740,8 @@ impl Island {
             [h[8], h[9], h[10], h[11]] = [f(r.l), f(r.t), f(r.r), f(r.b)];
             h[12] |= 1;
         }
-        h[12] |= (self.open.is_some() || self.note.is_some()) as i32 * 2;
+        h[12] |=
+            (self.open.is_some() || self.note.is_some() || self.scene == Scene::Battery) as i32 * 2;
         h[13] = self.note.unwrap_or(0);
         for (code, key, value) in self.pending.drain(..) {
             self.list.action(code, key, value);
@@ -669,6 +757,12 @@ impl Island {
     }
 
     fn touch_area(&self) -> Rect {
+        if self.scene == Scene::Battery {
+            return Rect {
+                t: 0.0,
+                ..self.battery_area()
+            };
+        }
         let (w, h) = (self.w.target, self.h.target);
         let mut r = Rect::new(self.x.target - w / 2.0, self.y.target, w, h);
         if self.bubble.target > 0.0 {

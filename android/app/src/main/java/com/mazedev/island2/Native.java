@@ -30,10 +30,12 @@ final class Native {
 
     // First number of STATE.
     static final int BRIGHTNESS = 0, VOLUME = 1, TORCH = 2, TORCH_DIMS = 3, DND = 4, RINGER = 5, ROTATE = 6,
-            BATTERY = 7, CHARGING = 8, SCREEN_ON = 9, LOCKED = 10, LANDSCAPE = 11;
+            BATTERY = 7, CHARGING = 8, SCREEN_ON = 9, LOCKED = 10, LANDSCAPE = 11,
+            SAVER = 12, TIME_LEFT = 13;
 
     // First number of ALERT.
-    static final int ALERT_CHARGING = 0, ALERT_LOW = 1, ALERT_RINGER = 2, ALERT_DND = 3, ALERT_HEADPHONES = 4;
+    static final int ALERT_CHARGING = 0, ALERT_RINGER = 2, ALERT_DND = 3, ALERT_HEADPHONES = 4,
+            ALERT_SAVER = 5;
 
     // Second number of ACTIVITY.
     static final int TIMER = 0, STOPWATCH = 1, CALL = 2, RINGING = 3, NAVIGATION = 4, PROGRESS = 5;
@@ -42,7 +44,7 @@ final class Native {
     static final int DO_MEDIA_TOGGLE = 1, DO_MEDIA_NEXT = 2, DO_MEDIA_PREV = 3, DO_MEDIA_SEEK = 4, DO_MEDIA_OPEN = 5,
             DO_ACTIVITY_OPEN = 6, DO_ACTIVITY_ACTION = 7, DO_NOTE_OPEN = 8, DO_NOTE_ACTION = 9, DO_NOTE_SEND = 10,
             DO_NOTE_DISMISS = 11, DO_BRIGHTNESS = 12, DO_VOLUME = 13, DO_TORCH = 14, DO_DND = 15, DO_RINGER = 16,
-            DO_ROTATE = 17, DO_APP = 18, DO_SETTINGS = 19, DO_GESTURE = 20, DO_HAPTIC = 21;
+            DO_ROTATE = 17, DO_APP = 18, DO_SETTINGS = 19, DO_GESTURE = 20, DO_HAPTIC = 21, DO_SAVER = 22;
 
     /** Joins the texts of one event. */
     static final String SEP = "\u001f";

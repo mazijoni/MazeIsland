@@ -64,7 +64,9 @@ final class Apps {
     static void open(Context c, int index) {
         List<String> apps = chosen(c);
         if (index < 0 || index >= apps.size()) return;
-        openPackage(c, apps.get(index));
+        String shortcut = apps.get(index);
+        if (Site.is(shortcut)) start(c, new Intent(Intent.ACTION_VIEW, Uri.parse(Site.read(shortcut).url)));
+        else openPackage(c, shortcut);
     }
 
     static void openPackage(Context c, String name) {
@@ -89,6 +91,7 @@ final class Apps {
 
     /** Null when the app is gone. */
     static Bitmap icon(Context c, String name, int size) {
+        if (Site.is(name)) return Site.read(name).icon(size);
         try {
             return draw(c.getPackageManager().getApplicationIcon(name), size);
         } catch (PackageManager.NameNotFoundException e) {
@@ -104,6 +107,7 @@ final class Apps {
     }
 
     static String label(Context c, String name) {
+        if (Site.is(name)) return Site.read(name).name;
         PackageManager pm = c.getPackageManager();
         try {
             return pm.getApplicationLabel(pm.getApplicationInfo(name, 0)).toString();

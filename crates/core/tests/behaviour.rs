@@ -152,7 +152,7 @@ fn check(out: &[i32], actions: &mut Vec<(i32, i32, f32)>) {
             }
             6 => {
                 floats(2, 8);
-                8
+                9
             }
             7 => {
                 floats(2, 5);
@@ -170,6 +170,10 @@ fn check(out: &[i32], actions: &mut Vec<(i32, i32, f32)>) {
             10 => {
                 floats(1, 8);
                 9
+            }
+            11 => {
+                floats(1, 7);
+                7
             }
             20 | 21 => {
                 assert!(i < prep);
@@ -508,6 +512,70 @@ fn a_pinhole_sits_on_the_camera_and_grows_for_music() {
         Some((1, 0.0)),
         "a tap still opens the song"
     );
+}
+
+#[test]
+fn low_battery_warns_at_the_right_moments() {
+    let mut p = Phone::new();
+    let shown = |p: &Phone| p.open();
+    p.state(state::BATTERY, 15.0);
+    p.run(1000.0);
+    assert!(!shown(&p), "starting up on a low battery isn't news");
+    p.state(state::BATTERY, 21.0);
+    p.state(state::BATTERY, 20.0);
+    p.run(1500.0);
+    assert!(shown(&p));
+    p.island.touch(p.now, OUTSIDE, 0.0, 0.0);
+    p.run(1000.0);
+    assert!(shown(&p), "using the phone doesn't hide it");
+    p.run(9000.0);
+    assert!(!shown(&p), "leaves by itself");
+    p.state(state::BATTERY, 19.0);
+    p.run(500.0);
+    assert!(!shown(&p), "once per step");
+
+    p.state(state::BATTERY, 10.0);
+    p.run(1500.0);
+    assert!(shown(&p));
+    let y = p.height() - 21.0;
+    p.tap(MID, y);
+    assert!(
+        p.did(act::SAVER).is_some(),
+        "the button opens Battery Saver"
+    );
+
+    p.state(state::BATTERY, 30.0);
+    p.state(state::CHARGING, 1.0);
+    p.state(state::BATTERY, 9.0);
+    p.run(500.0);
+    assert!(!shown(&p), "never while charging");
+    p.state(state::CHARGING, 0.0);
+
+    // With the screen off it waits until someone can see it.
+    p.state(state::BATTERY, 12.0);
+    p.state(state::SCREEN_ON, 0.0);
+    p.state(state::BATTERY, 10.0);
+    p.run(60_000.0);
+    p.state(state::SCREEN_ON, 1.0);
+    p.run(2000.0);
+    assert!(shown(&p));
+    p.state(state::CHARGING, 1.0);
+    p.run(1500.0);
+    assert!(!shown(&p), "plugging in ends it");
+    let before = p.frames;
+    p.run(3_600_000.0);
+    assert!(p.frames - before <= 2);
+}
+
+#[test]
+fn battery_saver_rests_the_equalizer() {
+    let mut p = Phone::new();
+    p.song(1, true);
+    p.state(state::SAVER, 1.0);
+    p.run(2000.0);
+    let before = p.frames;
+    p.run(10_000.0);
+    assert!(p.frames - before <= 2);
 }
 
 /// Thirty thousand random events and touches, including nonsense values.

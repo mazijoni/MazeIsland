@@ -2,7 +2,7 @@
 
 use crate::anim::{lerp, unlerp};
 use crate::icons::Icon;
-use crate::island::{Island, Page, Scene};
+use crate::island::{Island, Page, SOFT, Scene};
 use crate::list::{Align, List, Rect, Style};
 use crate::model::{Activity, AlertKind, Kind, Media, Note, clock, state};
 use crate::settings::Set;
@@ -14,6 +14,7 @@ const DIM: u32 = 0xA8FF_FFFF;
 const FAINT: u32 = 0x26FF_FFFF;
 const GREEN: u32 = 0xFF4C_D97B;
 const RED: u32 = 0xFFFF_5D52;
+const ORANGE: u32 = 0xFFFF_9A2E;
 const AMBER: u32 = 0xFFFF_B454;
 const PURPLE: u32 = 0xFFC7_72FE;
 
@@ -75,11 +76,12 @@ impl Island {
         let top = pill + 10.0;
         let dots = if self.pages().len() > 1 { 12.0 } else { 0.0 };
         let inner = match scene {
-            Scene::Idle if self.settings.on(Set::closed) => {
+            // The warning is drawn around the camera, so the island itself only covers the hole.
+            Scene::Battery | Scene::Idle if scene == Scene::Battery || self.pinhole() => {
                 let hole = self.settings.get(Set::hole);
                 return (hole, hole, hole / 2.0);
             }
-            Scene::Idle => return (width, pill, pill / 2.0),
+            Scene::Idle | Scene::Battery => return (width, pill, pill / 2.0),
             Scene::Media(_) => return sides(pill + 8.0),
             Scene::Torch => return sides(52.0),
             Scene::Alert => {
@@ -147,6 +149,8 @@ impl Island {
         );
         let body = Rect::new(x - w / 2.0, y, w, h);
         let radius = self.radius.value.clamp(0.0, h / 2.0);
+        p.list.alpha = shown;
+        self.draw_dark(&mut p, shown);
         p.list.alpha = shown;
         p.list.save();
         p.list.transform(
@@ -320,7 +324,7 @@ impl Island {
         let pill = self.pill();
         let mid = a.t + pill / 2.0;
         match scene {
-            Scene::Idle => {}
+            Scene::Idle | Scene::Battery => {}
             Scene::Media(k) => {
                 let Some(m) = self.media.iter().find(|m| m.key == k) else {
                     return;
@@ -390,6 +394,103 @@ impl Island {
     }
 
     /// Clock and battery on either side of the camera, or together when the camera sits in a corner.
+    /// Where the low battery text and button go.
+    pub(crate) fn battery_area(&self) -> Rect {
+        let (x, y) = self.camera();
+        let width = 250.0;
+        let margin = 12.0 + width / 2.0;
+        let x = x.clamp(margin, (self.screen - margin).max(margin));
+        let top = y + self.settings.get(Set::hole) / 2.0 + 14.0;
+        let last = if self.is(state::SAVER) { 26.0 } else { 54.0 };
+        Rect::new(x - width / 2.0, top, width, 58.0 + last)
+    }
+
+    /// Darkness that fades out from the camera: a soft edge for the pinhole, and the low battery notification.
+    fn draw_dark(&self, p: &mut Paint, shown: f32) {
+        let (x, y) = self.camera();
+        let hole = self.settings.get(Set::hole);
+        let soft = self.soft.value / 100.0;
+        if soft > 0.01 {
+            p.list.alpha = shown * soft * 0.92;
+            let reach = hole * SOFT;
+            p.list.glow(x, y, reach, reach, hole / 2.0 / reach);
+        }
+        let t = self.shade.value / 100.0;
+        if t <= 0.01 {
+            return;
+        }
+        let area = self.battery_area();
+        let grow = lerp(0.35, 1.0, t);
+        p.list.alpha = shown * unlerp(0.0, 0.5, t) * 0.97;
+        // Wide enough that everything written on it is on solid ground, wherever the camera is.
+        let rx = (area.cx() - x).abs() + 290.0;
+        let ry = (area.b - y) * 1.65;
+        p.list.glow(x, y, rx * grow, ry * grow, 0.55);
+
+        let color = if self.low.level <= 10.0 { RED } else { ORANGE };
+        p.list.alpha = shown * unlerp(0.25, 0.7, t);
+        let ring = Rect::around(x, y, hole + 11.0);
+        p.list.arc(ring, 0.0, 360.0, 3.5, 0x30FF_FFFF);
+        // The ring fills up to the level as the darkness arrives.
+        let sweep = 3.6 * self.low.level * unlerp(0.3, 1.0, t);
+        p.list.arc(ring, -90.0, sweep.max(1.0), 3.5, color);
+
+        p.live = self.scene == Scene::Battery;
+        p.list.alpha = shown * unlerp(0.45, 0.9, t);
+        let cx = area.cx();
+        let level = format!("{}%", self.low.level.round());
+        p.list.text(
+            &level,
+            cx,
+            area.t + 16.0,
+            200.0,
+            style(32.0, 600, color),
+            Align::Center,
+        );
+        let minutes = self.state[state::TIME_LEFT].max(0.0) as i32;
+        let detail = if minutes > 0 {
+            format!("About {} left", duration(minutes))
+        } else {
+            "Low battery".into()
+        };
+        let soft_ink = style(15.0, 500, 0xD8FF_FFFF);
+        p.list.text(
+            &detail,
+            cx,
+            area.t + 46.0,
+            area.w(),
+            soft_ink,
+            Align::Center,
+        );
+        if self.is(state::SAVER) {
+            let y = area.t + 71.0;
+            p.list.icon(Icon::Leaf, cx - 72.0, y, 18.0, ORANGE);
+            p.list.text(
+                "Battery Saver is on",
+                cx + 10.0,
+                y,
+                180.0,
+                style(15.0, 600, ORANGE),
+                Align::Center,
+            );
+        }
+        if !self.is(state::SAVER) {
+            let r = Rect::new(cx - 88.0, area.b - 42.0, 176.0, 42.0);
+            p.list.rect(r, 21.0, color);
+            p.list.icon(Icon::Leaf, r.l + 26.0, r.cy(), 20.0, BLACK);
+            p.list.text(
+                "Battery Saver",
+                r.cx() + 12.0,
+                r.cy(),
+                130.0,
+                style(15.0, 600, BLACK),
+                Align::Center,
+            );
+            p.hit(r, Hit::Saver);
+        }
+        p.live = false;
+    }
+
     fn draw_strip(&self, p: &mut Paint, a: Rect, mid: f32) {
         let offset = self.settings.get(Set::offset_x);
         let small = |c| style(13.0, 600, c);
@@ -397,8 +498,10 @@ impl Island {
         let level = format!("{battery}%");
         let color = if self.is(state::CHARGING) {
             GREEN
-        } else if battery <= 15.0 {
+        } else if battery <= 10.0 {
             RED
+        } else if battery <= 20.0 || self.is(state::SAVER) {
+            ORANGE
         } else {
             DIM
         };
@@ -439,7 +542,7 @@ impl Island {
 
     fn draw_bars(&self, p: &mut Paint, m: &Media, cx: f32, cy: f32, height: f32) {
         let color = self.accent(m.accent);
-        let moving = m.playing && self.settings.on(Set::equalizer);
+        let moving = m.playing && self.settings.on(Set::equalizer) && !self.is(state::SAVER);
         let t = self.now / 1000.0;
         for i in 0..4 {
             let level = if moving {
@@ -463,7 +566,11 @@ impl Island {
         let Some(alert) = &self.alert else { return };
         let (icon, color, value) = match alert.kind {
             AlertKind::Charging => (Icon::Bolt, GREEN, format!("{}%", alert.value)),
-            AlertKind::LowBattery => (Icon::BatteryLow, RED, format!("{}%", alert.value)),
+            AlertKind::Saver => (
+                Icon::Leaf,
+                ORANGE,
+                if alert.value != 0 { "On" } else { "Off" }.into(),
+            ),
             AlertKind::Ringer => (
                 [Icon::Mute, Icon::Vibrate, Icon::Volume][alert.value.clamp(0, 2) as usize],
                 INK,
@@ -809,9 +916,18 @@ impl Island {
                 a.t + 138.0 + 56.0 * (i / 5) as f32,
                 46.0,
             );
-            p.list.image(id, r, 23.0);
+            p.list
+                .picture(id, r, 23.0, self.settings.on(Set::gray_apps));
             p.hit(r.grow(5.0), Hit::App(i));
         }
+    }
+}
+
+fn duration(minutes: i32) -> String {
+    match (minutes / 60, minutes % 60) {
+        (0, m) => format!("{m} min"),
+        (h, 0) => format!("{h} h"),
+        (h, m) => format!("{h} h {m} min"),
     }
 }
 

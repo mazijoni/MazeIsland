@@ -175,6 +175,9 @@ public final class IslandService extends AccessibilityService implements IslandV
             case Native.DO_SETTINGS:
                 startActivity(new Intent(this, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 break;
+            case Native.DO_SAVER:
+                Apps.start(this, new Intent(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS));
+                break;
             case Native.DO_APP:
                 Apps.open(this, key);
                 break;

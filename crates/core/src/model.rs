@@ -32,7 +32,9 @@ pub mod state {
     pub const SCREEN_ON: usize = 9;
     pub const LOCKED: usize = 10;
     pub const LANDSCAPE: usize = 11;
-    pub const COUNT: usize = 12;
+    pub const SAVER: usize = 12; // Battery Saver, Extreme included
+    pub const TIME_LEFT: usize = 13; // minutes, 0 when unknown
+    pub const COUNT: usize = 14;
 }
 
 /// Actions going out.
@@ -58,6 +60,7 @@ pub mod act {
     pub const SETTINGS: i32 = 19;
     pub const GESTURE: i32 = 20; // key = double_tap choice
     pub const HAPTIC: i32 = 21; // key 0 light, 1 firm
+    pub const SAVER: i32 = 22; // opens the Battery Saver settings
 }
 
 pub struct Media {
@@ -192,7 +195,7 @@ pub struct Note {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum AlertKind {
     Charging,
-    LowBattery,
+    Saver,
     Ringer,
     Dnd,
     Headphones,

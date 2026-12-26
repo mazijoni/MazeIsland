@@ -13,11 +13,12 @@ pub mod op {
     pub const CLIP: i32 = 3; // l t r b radius
     pub const MOVE: i32 = 4; // dx dy scale pivot_x pivot_y
     pub const RECT: i32 = 5; // l t r b radius color
-    pub const IMAGE: i32 = 6; // id l t r b radius alpha
+    pub const IMAGE: i32 = 6; // id l t r b radius alpha gray
     pub const ICON: i32 = 7; // icon x y size color
     pub const TEXT: i32 = 8; // slot x y max_width size weight align color
     pub const BLOCK: i32 = 9; // slot x y width max_lines size color
     pub const ARC: i32 = 10; // l t r b start sweep stroke color
+    pub const GLOW: i32 = 11; // x y radius_x radius_y core alpha
     pub const TEXT_DEF: i32 = 20; // slot utf16_len chars...
     pub const ICON_DEF: i32 = 21; // icon word_len words...
     pub const ACTION: i32 = 22; // code key value
@@ -159,9 +160,21 @@ impl List {
             .extend([op::RECT, f(r.l), f(r.t), f(r.r), f(r.b), f(radius), c]);
     }
     pub fn image(&mut self, id: i32, r: Rect, radius: f32) {
+        self.picture(id, r, radius, false);
+    }
+    pub fn picture(&mut self, id: i32, r: Rect, radius: f32, gray: bool) {
         let a = f(self.alpha.clamp(0.0, 1.0));
-        self.draw
-            .extend([op::IMAGE, id, f(r.l), f(r.t), f(r.r), f(r.b), f(radius), a]);
+        self.draw.extend([
+            op::IMAGE,
+            id,
+            f(r.l),
+            f(r.t),
+            f(r.r),
+            f(r.b),
+            f(radius),
+            a,
+            gray as i32,
+        ]);
     }
     pub fn arc(&mut self, r: Rect, start: f32, sweep: f32, stroke: f32, color: u32) {
         let c = self.color(color);
@@ -176,6 +189,13 @@ impl List {
             f(stroke),
             c,
         ]);
+    }
+
+    /// A black ellipse that's solid out to `core` (0..1) and then fades to nothing at its edge.
+    pub fn glow(&mut self, x: f32, y: f32, rx: f32, ry: f32, core: f32) {
+        let a = f(self.alpha.clamp(0.0, 1.0));
+        self.draw
+            .extend([op::GLOW, f(x), f(y), f(rx), f(ry), f(core), a]);
     }
 
     /// Centred on (x, y).

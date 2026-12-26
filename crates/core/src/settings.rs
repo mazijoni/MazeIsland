@@ -51,6 +51,7 @@ settings! {
     "Closed" {
         closed "Shape when closed" "Pinhole hides the island over the camera until there's music, a timer or a call. Always pinhole waits for your tap." Kind::Choice(&["Pill", "Pinhole", "Always pinhole"]) => 0.0;
         hole "Pinhole size" "" slide(14.0, 48.0, 1.0, "") => 26.0;
+        blend "Fade the area around the camera" "Darkens softly toward the pinhole, so the camera blends in." Kind::Toggle => 1.0;
     }
     "Look" {
         idle_pill "Show when nothing is happening" "Off hides it until there's something to show." Kind::Toggle => 1.0;
@@ -58,7 +59,8 @@ settings! {
         bounce "Bounce" "" slide(0.0, 100.0, 5.0, "%") => 35.0;
         backdrop "Album cover behind the player" "" Kind::Toggle => 1.0;
         colors "Colors from the album cover" "Off uses plain white." Kind::Toggle => 1.0;
-        equalizer "Moving equalizer" "Off saves a little battery while music plays." Kind::Toggle => 1.0;
+        gray_apps "Gray app icons" "Takes the color out of the shortcuts in the island." Kind::Toggle => 0.0;
+        equalizer "Moving equalizer" "Off saves a little battery while music plays. It also rests during Battery Saver." Kind::Toggle => 1.0;
     }
     "Gestures" {
         double_tap "Double tap" "" Kind::Choice(&["Nothing", "Flashlight", "Screenshot", "Lock screen", "Camera", "Play or pause"]) => 1.0;
@@ -71,6 +73,7 @@ settings! {
         activities "Timers, calls, navigation and downloads" "" Kind::Toggle => 1.0;
         notes "Notifications" "Messages open in the island and you can reply there. Android's own pop-ups still show too." Kind::Toggle => 0.0;
         alerts "Charging, sound mode and headphones" "" Kind::Toggle => 1.0;
+        low_battery "Low battery" "At 20% in orange, at 10% and 5% in red." Kind::Toggle => 1.0;
         lock_screen "Show on the lock screen" "Private messages stay hidden there." Kind::Toggle => 1.0;
         landscape "Show in landscape" "" Kind::Toggle => 0.0;
     }

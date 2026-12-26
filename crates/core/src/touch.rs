@@ -27,6 +27,7 @@ pub enum Hit {
     Ringer,
     Rotate,
     Settings,
+    Saver,
     App(usize),
     Dot(Page),
 }
@@ -110,6 +111,8 @@ impl Island {
                 }
                 self.let_go();
             }
+            // The battery warning leaves by itself; using the phone meanwhile shouldn't hide it.
+            OUTSIDE if self.scene == Scene::Battery => {}
             OUTSIDE => self.close(),
             _ => {}
         }
@@ -244,7 +247,9 @@ impl Island {
                 self.note = None;
                 self.haptic(false);
             }
-            Scene::Open(_) | Scene::Note(_) if !sideways && dy < -22.0 => self.close(),
+            Scene::Open(_) | Scene::Note(_) | Scene::Battery if !sideways && dy < -22.0 => {
+                self.close()
+            }
             Scene::Media(key) if sideways && self.settings.on(Set::swipe_skip) => {
                 self.act(
                     if dx < 0.0 {
@@ -269,6 +274,7 @@ impl Island {
         }
         match self.scene {
             Scene::Note(_) if !self.replying => self.open_app(),
+            Scene::Battery => self.close(),
             s if s.is_card() => {}
             _ if self.settings.get(Set::double_tap) == 0.0 => {
                 self.open_best();
@@ -394,6 +400,10 @@ impl Island {
             Hit::Rotate => {
                 let v = if self.is(state::ROTATE) { 0.0 } else { 1.0 };
                 self.act(act::ROTATE, 0, v);
+            }
+            Hit::Saver => {
+                self.act(act::SAVER, 0, 0.0);
+                self.close();
             }
             Hit::Settings => {
                 self.act(act::SETTINGS, 0, 0.0);

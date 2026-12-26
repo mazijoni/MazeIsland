@@ -76,6 +76,7 @@ public final class SettingsActivity extends Activity {
         demo(row, R.string.try_song, () -> Demo.song(this));
         demo(row, R.string.try_timer, () -> Demo.timer(this));
         demo(row, R.string.try_message, () -> Demo.message(this));
+        demo(row, R.string.try_battery, () -> Hub.event(Native.ALERT, "", 1, 20));
         demo(row, R.string.try_open, () -> Hub.event(Native.OPEN, ""));
         list.addView(row);
 
