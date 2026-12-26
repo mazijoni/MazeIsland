@@ -368,7 +368,9 @@ def notes():
     check("a typed website is saved with its own title", "github.com" in seen and "GitHub" in seen)
     check("a shared link is saved", 'text="VG"' in seen)
     shot("48-websites-list")
-    press_text("Notes")
+    # The tab, not the heading above it with the same word.
+    x1, y1, x2, y2 = map(int, re.findall(r'text="Notes"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', seen)[-1])
+    sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
     time.sleep(1.5)
     check("shared text becomes a note", "Remember the balloon" in screen_text())
 

@@ -144,7 +144,9 @@ public final class NotesActivity extends Activity {
             pages.removeIf(Notes.Page::blank);
             pages.sort((a, b) -> Long.compare(b.edited, a.edited));
             for (Notes.Page p : pages) {
-                String when = DateUtils.getRelativeTimeSpanString(p.edited, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString();
+                long now = System.currentTimeMillis();
+                String when = now - p.edited < DateUtils.MINUTE_IN_MILLIS ? getString(R.string.just_now)
+                        : DateUtils.getRelativeTimeSpanString(p.edited, now, DateUtils.MINUTE_IN_MILLIS).toString();
                 String rest = p.text.trim().substring(Math.min(p.title().length(), p.text.trim().length())).replaceAll("\\s+", " ").trim();
                 list.addView(row(null, p.title(), rest.isEmpty() ? when : when + "  " + rest, v -> edit(p), v -> pageMenu(p)));
             }
