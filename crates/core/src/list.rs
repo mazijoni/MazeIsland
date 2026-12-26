@@ -19,6 +19,7 @@ pub mod op {
     pub const BLOCK: i32 = 9; // slot x y width max_lines size color
     pub const ARC: i32 = 10; // l t r b start sweep stroke color
     pub const GLOW: i32 = 11; // x y radius_x radius_y core alpha
+    pub const WAVE: i32 = 12; // l r y height length phase stroke color
     pub const TEXT_DEF: i32 = 20; // slot utf16_len chars...
     pub const ICON_DEF: i32 = 21; // icon word_len words...
     pub const ACTION: i32 = 22; // code key value
@@ -186,6 +187,33 @@ impl List {
             f(r.b),
             f(start),
             f(sweep),
+            f(stroke),
+            c,
+        ]);
+    }
+
+    /// A sine line from `l` to `r`: `height` is how far it swings to each side, `phase` where in the wave it starts (0..1).
+    #[allow(clippy::too_many_arguments)]
+    pub fn wave(
+        &mut self,
+        l: f32,
+        r: f32,
+        y: f32,
+        height: f32,
+        length: f32,
+        phase: f32,
+        stroke: f32,
+        color: u32,
+    ) {
+        let c = self.color(color);
+        self.draw.extend([
+            op::WAVE,
+            f(l),
+            f(r),
+            f(y),
+            f(height),
+            f(length),
+            f(phase),
             f(stroke),
             c,
         ]);

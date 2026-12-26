@@ -201,12 +201,19 @@ impl Island {
                 // The picture melts into the camera instead of ending at it with a hard edge.
                 let (cx, cy) = self.camera();
                 let edge = self.settings.get(Set::hole) / 2.0 + 2.0;
-                // Two layers: a wide, faint one so it starts unnoticed, and a small one that ends in solid black.
+                // Layers from huge and faint to small and strong. Together they have no visible beginning, and only
+                // the last one is solid, just past the edge of the hole.
                 let full = p.list.alpha;
-                p.list.alpha = full * 0.6;
-                p.list.glow(cx, cy, 230.0, 120.0, 0.0);
+                for (rx, ry, strength) in [
+                    (330.0, 230.0, 0.55),
+                    (210.0, 140.0, 0.55),
+                    (125.0, 86.0, 0.6),
+                ] {
+                    p.list.alpha = full * strength;
+                    p.list.glow(cx, cy, rx, ry, 0.0);
+                }
                 p.list.alpha = full;
-                p.list.glow(cx, cy, edge * 3.6, edge * 2.9, 1.0 / 2.9);
+                p.list.glow(cx, cy, edge * 4.6, edge * 4.0, 0.22);
             }
             p.list.save();
             p.list.transform(dx, 0.0, scale, x, y);
@@ -660,13 +667,45 @@ impl Island {
                 .filter(|_| self.touch.dragging(Hit::Seek(key)));
             let position = held.map_or(m.position(self.now), |s| s as f64 * m.duration);
             let fill = (position / m.duration) as f32;
-            let thick = if held.is_some() { 9.0 } else { 6.0 };
-            let bar = Rect::new(a.l, bar_y - thick / 2.0, a.w(), thick);
-            p.list.rect(bar, thick / 2.0, 0x38FF_FFFF);
+            // Played: a wave that travels while the song plays. Then a handle, then the rest as a plain line.
+            let thick = 5.0;
+            let (l, r) = (a.l + thick / 2.0, a.r - thick / 2.0);
             // Quarter-dp steps: a long song would otherwise redraw for movement nobody can see.
-            let to = ((a.w() - thick) * fill * 4.0).round() / 4.0 + thick;
-            p.list
-                .rect(Rect { r: a.l + to, ..bar }, thick / 2.0, accent);
+            let at = l + ((r - l) * fill * 4.0).round() / 4.0;
+            let gap = 7.0;
+            if at + gap < r {
+                let rest = Rect {
+                    l: at + gap - thick / 2.0,
+                    t: bar_y - thick / 2.0,
+                    r: a.r,
+                    b: bar_y + thick / 2.0,
+                };
+                p.list.rect(rest, thick / 2.0, 0x38FF_FFFF);
+            }
+            if at - gap > l {
+                // One wave length passes in 1.4 seconds.
+                let phase = if self.waving() {
+                    (self.now / 1400.0).fract() as f32
+                } else {
+                    0.0
+                };
+                p.list.wave(
+                    l,
+                    at - gap,
+                    bar_y,
+                    3.2 * self.wave.value / 100.0,
+                    30.0,
+                    phase,
+                    thick,
+                    accent,
+                );
+            }
+            let tall = if held.is_some() { 24.0 } else { 18.0 };
+            p.list.rect(
+                Rect::new(at - 2.25, bar_y - tall / 2.0, 4.5, tall),
+                2.25,
+                accent,
+            );
             let small = || style(12.0, 500, DIM);
             p.list.text(
                 &clock(position / 1000.0, false),

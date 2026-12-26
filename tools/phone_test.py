@@ -190,6 +190,11 @@ def functions():
     swipe(W / 2 - 30, 24, W / 2 + 60, 24)
     time.sleep(1)
     check("a swipe on the pill skips back", "previous" in fake_log())
+    playing = touch_area()
+    fake("pause", 3.5)
+    check(f"pausing closes it again ({playing} px, then {touch_area()})", touch_area() < playing)
+    shot("02b-paused")
+    fake("song")
 
     fake("timer")
     shot("04-timer-and-song")

@@ -39,6 +39,7 @@ for(const s of SCENES){
       for(const wd of text[q[i+1]].split(' ')){if(g.measureText(ln+wd).width>w){g.fillText(ln,x,y+3+n++*z*1.3);ln=''}ln+=wd+' '}g.fillText(ln,x,y+3+n*z*1.3);i+=8;break}
     case 10:{const[l,t,r,b,a,w,k]=q.slice(i+1,i+8).map(f);g.beginPath();g.arc((l+r)/2,(t+b)/2,(r-l)/2,a*Math.PI/180,(a+w)*Math.PI/180);g.lineWidth=k;g.lineCap='round';g.strokeStyle=hex(q[i+8]);g.stroke();i+=9;break}
     case 11:{const[x,y,rx,ry,k,a]=q.slice(i+1,i+7).map(f);g.save();g.globalAlpha=a;g.translate(x,y);g.scale(rx,ry);const G=g.createRadialGradient(0,0,0,0,0,1);[[0,1],[k,1],[k+(1-k)*.25,.84],[k+(1-k)*.5,.5],[k+(1-k)*.75,.16],[1,0]].forEach(([o,v])=>G.addColorStop(o,`rgba(0,0,0,${v})`));g.fillStyle=G;g.fillRect(-1,-1,2,2);g.restore();i+=7;break}
+    case 12:{const[L,R,y,h,w,ph,k]=q.slice(i+1,i+8).map(f);g.beginPath();for(let x=L;x<=R;x+=1)g.lineTo(x,y+h*Math.sin(2*Math.PI*((x-L)/w-ph)));g.lineWidth=k;g.lineCap=g.lineJoin='round';g.strokeStyle=hex(q[i+8]);g.stroke();i+=9;break}
     default:throw q[i]}}
   g.fillStyle='#000';g.beginPath();g.arc(s.name.startsWith('corner')?55.5:205.5,24,12,0,7);g.fill(); // the camera hole
 

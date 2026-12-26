@@ -202,6 +202,11 @@ fn main() {
         r.ev(ev::OPEN, "", &[]);
         r.run(900.)
     });
+    scene("paused", |r| {
+        r.song(false);
+        r.ev(ev::OPEN, "", &[]);
+        r.run(900.)
+    });
     scene("controls", |r| {
         r.ev(ev::STATE, "", &[2., 1.]);
         r.ev(ev::OPEN, "", &[]);

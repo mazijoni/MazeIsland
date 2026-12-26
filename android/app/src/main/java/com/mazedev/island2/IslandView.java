@@ -280,6 +280,10 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
                     i += 7;
                     break;
                 }
+                case 12:
+                    wave(c, i);
+                    i += 9;
+                    break;
                 default:
                     i = end;
             }
@@ -309,6 +313,29 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
             glows.put(coreBits, b);
         }
         return b;
+    }
+
+    /** A sine line, as short curves through points an eighth of a wave apart. */
+    private void wave(Canvas c, int i) {
+        float l = at(i + 1), r = at(i + 2), y = at(i + 3), height = at(i + 4), length = at(i + 5), phase = at(i + 6);
+        stroke.setStrokeWidth(at(i + 7));
+        stroke.setColor(words[i + 8]);
+        if (height < 0.05f) {
+            c.drawLine(l, y, r, y, stroke);
+            return;
+        }
+        double turn = 2 * Math.PI / length, start = 2 * Math.PI * phase;
+        float step = length / 8, lastX = l, lastY = y + height * (float) Math.sin(-start);
+        path.rewind();
+        path.moveTo(lastX, lastY);
+        for (float x = l + step; x < r; x += step) {
+            float nextY = y + height * (float) Math.sin((x - l) * turn - start);
+            path.quadTo(lastX, lastY, (lastX + x) / 2, (lastY + nextY) / 2);
+            lastX = x;
+            lastY = nextY;
+        }
+        path.quadTo(lastX, lastY, r, y + height * (float) Math.sin((r - l) * turn - start));
+        c.drawPath(path, stroke);
     }
 
     private void image(Canvas c, int i) {

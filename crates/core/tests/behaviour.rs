@@ -175,6 +175,10 @@ fn check(out: &[i32], actions: &mut Vec<(i32, i32, f32)>) {
                 floats(1, 7);
                 7
             }
+            12 => {
+                floats(1, 8);
+                9
+            }
             20 | 21 => {
                 assert!(i < prep);
                 3 + out[i + 2] as usize
@@ -588,7 +592,9 @@ fn the_album_picture_fades_out_at_the_camera() {
     // Glow: x y radius_x radius_y core alpha, right after the picture and its dimming.
     let glow = |p: &Phone| {
         (p.out[0] as usize..p.out.len() - 6).find(|&i| {
-            p.out[i] == 11 && p.out[i + 5] != 0 && f32::from_bits(p.out[i + 1] as u32) == MID + 30.0
+            p.out[i] == 11
+                && f32::from_bits(p.out[i + 5] as u32) == 0.22
+                && f32::from_bits(p.out[i + 1] as u32) == MID + 30.0
         })
     };
     let at = glow(&p).expect("a fade centred on the camera");
@@ -598,6 +604,69 @@ fn the_album_picture_fades_out_at_the_camera() {
     p.set(Set::backdrop, 0.0);
     p.run(500.0);
     assert!(glow(&p).is_none(), "nothing to blend on plain black");
+}
+
+fn wave_height(p: &Phone) -> f32 {
+    // Found by its fixed wave length.
+    let i = (p.out[0] as usize..p.out.len() - 8)
+        .find(|&i| p.out[i] == 12 && f32::from_bits(p.out[i + 5] as u32) == 30.0)
+        .expect("a wave");
+    f32::from_bits(p.out[i + 4] as u32)
+}
+
+#[test]
+fn pausing_goes_back_to_the_pinhole_at_once() {
+    let mut p = Phone::new();
+    p.set(Set::closed, 1.0);
+    p.run(600.0);
+    let closed = p.area();
+    p.song(1, true);
+    p.run(1000.0);
+    assert_ne!(p.area(), closed);
+    p.song(1, false);
+    p.run(400.0);
+    assert_ne!(p.area(), closed, "not between two songs");
+    p.run(1300.0);
+    assert_eq!(p.area(), closed);
+
+    p.tap(MID, PILL_Y);
+    p.run(700.0);
+    let pause_y = 8.0 + 32.0 + 10.0 + 130.0;
+    p.run(5000.0);
+    assert!(p.open(), "opened while paused: stays for the usual time");
+    p.tap(MID, pause_y);
+    assert_eq!(
+        p.did(act::MEDIA_TOGGLE),
+        Some((1, 0.0)),
+        "still opens the player, so you can go on"
+    );
+    p.run(1500.0);
+    p.tap(MID, pause_y);
+    p.run(2500.0);
+    assert!(p.open(), "time to change your mind");
+    p.run(1500.0);
+    assert!(!p.open());
+    p.run(600.0);
+    assert_eq!(p.area(), closed);
+}
+
+#[test]
+fn the_progress_bar_waves_only_while_playing() {
+    let mut p = Phone::new();
+    p.song(1, true);
+    p.event(ev::OPEN, "", &[]);
+    p.run(1500.0);
+    assert!(wave_height(&p) > 3.0);
+    let before = p.frames;
+    p.run(3000.0);
+    let drawn = p.frames - before;
+    assert!(
+        (60..=95).contains(&drawn),
+        "about 30 a second, was {drawn} in 3 s"
+    );
+    p.song(1, false);
+    p.run(1500.0);
+    assert_eq!(wave_height(&p), 0.0);
 }
 
 /// Thirty thousand random events and touches, including nonsense values.

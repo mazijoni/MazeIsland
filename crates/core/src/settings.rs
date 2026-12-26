@@ -60,6 +60,7 @@ settings! {
         backdrop "Album cover behind the player" "" Kind::Toggle => 1.0;
         colors "Colors from the album cover" "Off uses plain white." Kind::Toggle => 1.0;
         gray_apps "Gray app icons" "Takes the color out of the shortcuts in the island." Kind::Toggle => 0.0;
+        wavy "Wavy progress bar" "Moves while a song plays and goes flat when it's paused." Kind::Toggle => 1.0;
         equalizer "Moving equalizer" "Off saves a little battery while music plays. It also rests during Battery Saver." Kind::Toggle => 1.0;
     }
     "Gestures" {

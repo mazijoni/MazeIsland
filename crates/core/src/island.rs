@@ -37,7 +37,13 @@ const LOW_MS: f64 = 9000.0;
 /// The same moments Pixels remind you at, plus a last one.
 const LOW_AT: [f32; 3] = [20.0, 10.0, 5.0];
 /// A paused song stays in the pill this long.
-const PAUSED_MS: f64 = 60_000.0;
+///
+/// Just long enough to sit through the gap some players leave between two songs.
+const PAUSED_MS: f64 = 1000.0;
+/// An open player closes this soon after pausing in it, unless it's touched again.
+const PAUSED_CARD_MS: f64 = 3000.0;
+/// For this long after pausing, opening the island still goes to the player.
+const RESUME_MS: f64 = 900_000.0;
 /// How far the pinhole's soft edge reaches, in hole sizes from the centre.
 pub(crate) const SOFT: f32 = 1.2;
 /// Window height while anything bigger than the pill is on screen.
@@ -71,6 +77,7 @@ pub struct Island {
     pub(crate) note: Option<i32>,
     pub(crate) replying: bool,
     pub(crate) touched_at: f64,
+    opened_at: f64,
 
     pub(crate) scene: Scene,
     pub(crate) previous: Scene,
@@ -89,6 +96,8 @@ pub struct Island {
     /// The low battery notification's darkness, and the soft edge of a closed pinhole.
     pub(crate) shade: Spring,
     pub(crate) soft: Spring,
+    /// How much the progress bar waves, 0..100.
+    pub(crate) wave: Spring,
     placed: bool,
 
     pub(crate) touch: Touch,
@@ -135,6 +144,8 @@ impl Island {
             note: None,
             replying: false,
             touched_at: 0.0,
+            opened_at: 0.0,
+            wave: rest,
             scene: Scene::Idle,
             previous: Scene::Idle,
             fade: 1.0,
@@ -360,6 +371,7 @@ impl Island {
         self.alert = None;
         self.low.on &= !self.low.seen;
         self.touched_at = self.now;
+        self.opened_at = self.now;
     }
 
     /// Opens on whatever the pill is showing.
@@ -367,6 +379,15 @@ impl Island {
         let page = match self.compact().0 {
             Scene::Media(k) => Page::Media(k),
             Scene::Activity(k) => Page::Activity(k),
+            Scene::Idle => {
+                let now = self.now;
+                let paused = self
+                    .media
+                    .iter()
+                    .filter(|m| now - m.paused_at < RESUME_MS && self.settings.on(Set::media))
+                    .max_by(|a, b| a.paused_at.total_cmp(&b.paused_at));
+                paused.map_or(Page::Controls, |m| Page::Media(m.key))
+            }
             _ => Page::Controls,
         };
         self.open_page(page);
@@ -428,6 +449,11 @@ impl Island {
         (x, y.max(hole / 2.0))
     }
 
+    /// Whether the progress bar's wave travels. During Battery Saver it keeps its shape but stands still.
+    pub(crate) fn waving(&self) -> bool {
+        self.settings.on(Set::wavy) && !self.is(state::SAVER)
+    }
+
     fn visible(&self) -> bool {
         self.is(state::SCREEN_ON)
             && (self.settings.on(Set::lock_screen) || !self.is(state::LOCKED))
@@ -472,11 +498,19 @@ impl Island {
 
     fn close_deadline(&self) -> f64 {
         let seconds = self.settings.get(Set::auto_close) as f64;
-        if seconds == 0.0 || self.auto_opened {
+        let mut at = if seconds == 0.0 || self.auto_opened {
             NEVER
         } else {
             self.touched_at + seconds * 1000.0
+        };
+        // Pausing means being done with it. Opening a song that was already paused doesn't count.
+        if let Some(Page::Media(k)) = self.open
+            && let Some(m) = self.media.iter().find(|m| m.key == k && !m.playing)
+            && m.paused_at > self.opened_at
+        {
+            at = at.min(m.paused_at.max(self.touched_at) + PAUSED_CARD_MS);
         }
+        at
     }
 
     // ---- frame ----
@@ -585,6 +619,10 @@ impl Island {
         let soft = self.scene == Scene::Idle && self.pinhole() && self.settings.on(Set::blend);
         self.soft.target = if soft { 100.0 } else { 0.0 };
         self.soft.step(dt, Tune::new(0.5, 1.0));
+        let playing = matches!(self.scene, Scene::Open(Page::Media(k)) if self.media.iter().any(|m| m.key == k && m.playing));
+        let waves = playing && self.settings.on(Set::wavy) && self.touch.seek.is_none();
+        self.wave.target = if waves { 100.0 } else { 0.0 };
+        self.wave.step(dt, Tune::new(0.45, 1.0));
         self.fade = (self.fade + dt / 0.24).min(1.0);
 
         self.reply_box = None;
@@ -606,6 +644,7 @@ impl Island {
                 &self.shown,
                 &self.shade,
                 &self.soft,
+                &self.wave,
             ]
             .iter()
             .any(|s| s.moving());
@@ -678,7 +717,9 @@ impl Island {
             match self.scene {
                 Scene::Media(k) | Scene::Open(Page::Media(k)) => {
                     if let Some(m) = self.media.iter().find(|m| m.key == k && m.playing) {
-                        if self.settings.on(Set::equalizer) && !self.is(state::SAVER) {
+                        if self.scene.is_card() && self.waving() {
+                            at = at.min(now + 33.0);
+                        } else if self.settings.on(Set::equalizer) && !self.is(state::SAVER) {
                             at = at.min(now + 66.0);
                         } else if self.scene.is_card() {
                             at = at.min(now + 1000.0 - m.position(now) % 1000.0);
