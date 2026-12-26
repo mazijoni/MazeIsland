@@ -250,7 +250,7 @@ public final class NotifyService extends NotificationListenerService {
         Entry e = entry(s, false);
         boolean hide = false;
         if (getSystemService(KeyguardManager.class).isKeyguardLocked()) {
-            int v = r.getLockscreenVisibilityOverride();
+            int v = Build.VERSION.SDK_INT >= 31 ? r.getLockscreenVisibilityOverride() : Ranking.VISIBILITY_NO_OVERRIDE;
             if (v == Ranking.VISIBILITY_NO_OVERRIDE) v = n.visibility;
             if (v == Notification.VISIBILITY_SECRET) return;
             hide = v != Notification.VISIBILITY_PUBLIC;

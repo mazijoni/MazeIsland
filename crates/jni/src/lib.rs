@@ -1,6 +1,8 @@
 //! The bridge to `Native.java`: eight functions, all called from the main thread except `art`.
 
 #![allow(non_snake_case)]
+// Safety, for all of them: Java passes live handles from `create`, on the main thread, and arrays it owns.
+#![allow(clippy::missing_safety_doc)]
 
 use jni_sys::*;
 use maze_core::{Island, art, settings};

@@ -80,7 +80,7 @@ fn blur_line(
         add(&mut sum, at(px, i), 1);
     }
     for i in 0..len as isize {
-        out[i as usize] = 0xFF00_0000 | (sum[0] / n) << 16 | (sum[1] / n) << 8 | sum[2] / n;
+        out[i as usize] = 0xFF00_0000 | (sum[0] / n) << 16 | (sum[1] / n) << 8 | (sum[2] / n);
         add(&mut sum, at(px, i + r + 1), 1);
         add(&mut sum, at(px, i - r), -1);
     }
