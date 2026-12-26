@@ -12,6 +12,7 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Parcelable;
@@ -238,6 +239,12 @@ public final class NotifyService extends NotificationListenerService {
         if (s.getPackageName().equals(getPackageName()) || s.isOngoing() || n.extras.containsKey(Notification.EXTRA_MEDIA_SESSION)
                 || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0
                 || ((n.flags & Notification.FLAG_ONLY_ALERT_ONCE) != 0 && entries.containsKey(s.getKey()))) {
+            return;
+        }
+        // Android's own battery warnings: the island has a nicer one, and the two would cover each other.
+        String from = s.getPackageName();
+        if ((from.equals("com.android.systemui") || from.equals("com.google.android.flipendo")) && enabled("low_battery")
+                && getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) <= 20) {
             return;
         }
         // Only what Android would pop up itself, and never through Do Not Disturb.

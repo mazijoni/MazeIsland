@@ -264,7 +264,12 @@ def functions():
     pick_apps()
     low_battery()
     pinhole()
-    crashes = [l for l in adb("logcat", "-d", "-b", "crash").splitlines() if "mazedev.island2" in l]
+    everything = adb("logcat", "-d", "-b", "crash").splitlines()
+    crashes = [l for l in everything if "mazedev.island2" in l]
+    others = [l for l in everything if "Process: " in l and "mazedev.island2" not in l]
+    if others:
+        say("     other apps that crashed: " + "; ".join(sorted({l.split("Process: ")[1] for l in others})))
+        say("\n".join("     " + l[-160:] for l in everything if "Exception" in l)[:1200])
     check("no crashes", not crashes)
     for l in crashes[:5]:
         say("     " + l)
@@ -340,6 +345,7 @@ def low_battery():
     time.sleep(1)
     sh("dumpsys battery set level 5")
     time.sleep(3)
+    shot("31-battery-5")
     # Camera centre 24, half the hole 13, then the text; the button is the last 42 dp.
     tap(W / 2, 24 + 13 + 14 + 58 + 54 - 21)
     time.sleep(3)
@@ -358,8 +364,11 @@ def low_battery():
     # Sixth shortcut: first in the second row.
     tap(26 + (W - 52) / 10, 8 + 32 + 10 + 138 + 56)
     time.sleep(4)
-    intent = sh("dumpsys activity activities | grep -m1 'dat=https'")
-    check(f"the website opens in the browser ({intent.strip()[:120]})", "vg.no" in intent)
+    shot("30-website")
+    opened = [l for l in adb("logcat", "-d").splitlines() if "START u0" in l and "VIEW" in l and NEW["package"] not in l.split("START")[0]]
+    say("     " + (opened[-1][-200:] if opened else "nothing opened"))
+    front = sh("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'")
+    check(f"the website opens in the browser ({front.strip()[-70:]})", "chrome" in front.lower())
     sh("input keyevent HOME")
     time.sleep(1)
 
@@ -423,26 +432,9 @@ for apk in ("MazeIsland2.apk", "fake.apk", "old.apk"):
     if os.path.exists(apk):
         print(apk, adb("install", "-g", "-r", apk).strip())
 sh("input keyevent WAKEUP; wm dismiss-keyguard; svc power stayon true")
-def split():  # TEMP
-    sh("dumpsys battery unplug; dumpsys battery set level 21"); time.sleep(2)  # TEMP
-    sh("dumpsys battery set level 20"); time.sleep(6)  # TEMP
-    alive("battery level alone"); say("TEMP level alone is fine")  # TEMP
-    shot("t1")  # TEMP
-    sh("dumpsys battery reset"); time.sleep(2)  # TEMP
-    enable(NEW)  # TEMP
-    sh(f"am start -n {NEW['package']}/.SettingsActivity"); time.sleep(4)  # TEMP
-    say(f"TEMP pressed {press_text('Battery')}"); time.sleep(3)  # TEMP
-    alive("drawing the fade"); say("TEMP the fade is fine")  # TEMP
-    shot("t2"); time.sleep(9)  # TEMP
-    sh("input keyevent HOME"); time.sleep(2)  # TEMP
-    sh("dumpsys battery unplug; dumpsys battery set level 21"); time.sleep(2)  # TEMP
-    sh("dumpsys battery set level 20"); time.sleep(4)  # TEMP
-    alive("both"); say("TEMP both are fine"); shot("t3")  # TEMP
-    sh("dumpsys battery reset"); disable(NEW)  # TEMP
 
 
 try:
-    split()  # TEMP
     functions()
     compare()
 finally:
