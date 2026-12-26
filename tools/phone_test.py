@@ -149,9 +149,34 @@ def press_text(text):
     return bool(m)
 
 
+def settle():
+    """A phone that's still starting up drops touches and opens its setup screen over the test."""
+    calm = 0
+    for _ in range(60):
+        load = float((sh("cat /proc/loadavg") or "99").split()[0])
+        calm = calm + 1 if load < 5 else 0
+        if calm >= 3:
+            break
+        time.sleep(5)
+    say(f"     settled at load {load}")
+    sh("input keyevent HOME")
+
+
+def slow_swipe():
+    """Holds a finger halfway between two pages, then lets go."""
+    x, y = round(300 * density), round(215 * density)
+    sh(f"input motionevent DOWN {x} {y}")
+    for k in range(1, 9):
+        sh(f"input motionevent MOVE {x - round(k * 20 * density)} {y + round(k * density)}")
+    shot("08-between-pages")
+    sh(f"input motionevent UP {x - round(160 * density)} {y + round(8 * density)}")
+    time.sleep(1)
+    shot("08b-next-page")
+
+
 def functions():
     enable(NEW)
-    sh("input keyevent HOME")
+    settle()
     time.sleep(2)
     check("the island is on screen", 20 < island_height() < 100)
     # Several fresh starts: this has gone wrong only now and then.
@@ -333,6 +358,7 @@ def site_icons():
     tap(W / 2, 24)
     time.sleep(2)
     shot("61-shortcut-icon-island")
+    slow_swipe()
     tap(W / 2, 800)
     check("a shortcut gets its icon by itself", re.search(r"icon for nrk.no: (\d+ px|had it)", adb("logcat", "-d", "-s", "MazeIsland:I")) is not None)
     for site in SITES:
@@ -344,13 +370,7 @@ def site_icons():
     without = [n for n in SITES if got.get(n, "none") == "none"]
     say("     " + ", ".join(f"{n} {got.get(n, 'not asked')}" for n in SITES))
     check(f"websites get their icons ({len(SITES) - len(without)} of {len(SITES)}, without: {' '.join(without)})", len(without) <= 5)
-    sh(f"am start -n {NEW['package']}/.SettingsActivity")
-    time.sleep(3)
-    for _ in range(8):
-        if press("text", "Notes and websites") or press("text", "Notes"):
-            break
-        swipe(200, 700, 200, 300, 300)
-        time.sleep(1.2)
+    find_setting("Notes")
     time.sleep(2.5)
     press("text", "Websites")
     time.sleep(2)
