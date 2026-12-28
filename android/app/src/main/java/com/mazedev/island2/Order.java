@@ -118,14 +118,14 @@ final class Order {
             public void onInitializeAccessibilityNodeInfo(View v, AccessibilityNodeInfo info) {
                 super.onInitializeAccessibilityNodeInfo(v, info);
                 int at = rows.indexOfChild(row);
-                if (at > 0) info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.move_up, a.getString(R.string.move_earlier)));
-                if (at < order.size() - 1) info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.move_down, a.getString(R.string.move_later)));
+                if (at > 0) info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.move_earlier, a.getString(R.string.move_earlier)));
+                if (at < order.size() - 1) info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.move_later, a.getString(R.string.move_later)));
             }
 
             @Override
             public boolean performAccessibilityAction(View v, int action, Bundle args) {
-                if (action != R.id.move_up && action != R.id.move_down) return super.performAccessibilityAction(v, action, args);
-                int at = rows.indexOfChild(row), to = at + (action == R.id.move_up ? -1 : 1);
+                if (action != R.id.move_earlier && action != R.id.move_later) return super.performAccessibilityAction(v, action, args);
+                int at = rows.indexOfChild(row), to = at + (action == R.id.move_earlier ? -1 : 1);
                 if (to < 0 || to >= order.size()) return false;
                 swap(at, to);
                 save();
