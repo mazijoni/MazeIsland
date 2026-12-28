@@ -192,7 +192,7 @@ impl Island {
         }
         let tint = if backdrop != 0 {
             // The picture is dark enough to need less.
-            (self.tint() >> 24) * 3 / 4 << 24 | SMOKE
+            (((self.tint() >> 24) * 3 / 4) << 24) | SMOKE
         } else {
             self.tint()
         };

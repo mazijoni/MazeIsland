@@ -69,17 +69,34 @@ def swipe(x1, y1, x2, y2, ms=150):
     sh(f"input swipe {x1 * density:.0f} {y1 * density:.0f} {x2 * density:.0f} {y2 * density:.0f} {ms}")
 
 
+def rects():
+    """The parts of the island's window that take touches, in dp: the pill, or every blob from the top."""
+    line = re.search(r"Maze Island[^\n]*?touchableRegion=([^\n]*)", sh("dumpsys input"))
+    found = re.findall(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", line[1].split(", ownerPid")[0] if line else "")
+    return [tuple(int(v) / density for v in f) for f in found]
+
+
+def blobs():
+    return [b for b in rects() if b[1] > 45]
+
+
 def island_height():
-    """The window's height in dp: small for the pill, 460 while a card is open."""
-    out = sh("dumpsys window windows")
-    m = re.search(r"Window\{[^}]*Maze Island\}:.*?Requested w=\d+ h=(\d+)", out, re.S)
+    """The window's height in dp: small for the pill. 460 when it's open."""
+    if blobs():
+        return 460
+    m = re.search(r"Window\{[^}]*Maze Island\}:.*?Requested w=\d+ h=(\d+)", sh("dumpsys window windows"), re.S)
     return int(m[1]) / density if m else 0
+
+
+def outside():
+    """The narrow strip beside the blobs."""
+    tap(3, 700)
 
 
 def touch_region():
     """Left and right edge of the part of the island that takes touches, in pixels."""
-    m = re.search(r"Maze Island[^\n]*?touchableRegion=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", sh("dumpsys input"))
-    return (max(0, int(m[1])), int(m[3])) if m else (0, 0)
+    all_ = rects()
+    return (max(0, min(b[0] for b in all_)) * density, max(b[2] for b in all_) * density) if all_ else (0, 0)
 
 
 def touch_area():
@@ -162,20 +179,11 @@ def settle():
     sh("input keyevent HOME")
 
 
-def slow_swipe():
-    """Holds a finger halfway between two pages, then lets go."""
-    x, y = round(300 * density), round(215 * density)
-    sh(f"input motionevent DOWN {x} {y}")
-    for k in range(1, 9):
-        sh(f"input motionevent MOVE {x - round(k * 20 * density)} {y + round(k * density)}")
-    shot("08-between-pages")
-    sh(f"input motionevent UP {x - round(160 * density)} {y + round(8 * density)}")
-    time.sleep(1)
-    shot("08b-next-page")
-
-
 def functions():
     enable(NEW)
+    say("     blur: supported " + sh("getprop ro.surface_flinger.supports_background_blur").strip() + ", turned off "
+        + sh("getprop persist.sys.sf.disable_blurs").strip() + "/" + sh("settings get global disable_window_blurs").strip()
+        + "; " + " ".join(sh("dumpsys window | grep -i blur").split())[:300])
     settle()
     time.sleep(2)
     check("the island is on screen", 20 < island_height() < 100)
@@ -206,18 +214,25 @@ def functions():
     time.sleep(1.5)
     shot("03-player")
     reopen()
-    tap(W / 2, 180)
+    song = blobs()[0] if blobs() else (8, 58, W - 8, 226)
+    say(f"     blobs: {[tuple(round(v) for v in b) for b in blobs()]}")
+    middle, keys, line = (song[0] + song[2]) / 2, song[1] + 137, song[1] + 94
+    tap(middle, keys)
     time.sleep(0.8)
     check("pause reaches the player", "pause" in fake_log())
     reopen()
-    tap(W / 2 + 76, 180)
+    tap(middle + 76, keys)
     time.sleep(0.8)
     check("next reaches the player", "next" in fake_log())
     reopen()
-    tap(W / 2, 130)
+    tap(middle, line)
     time.sleep(0.8)
     check("tapping the bar seeks to the middle", re.search(r"seek 10[4-9]", fake_log()) is not None)
-    tap(W / 2, 800)
+    reopen()
+    tap(song[2] - 30, keys)
+    time.sleep(1)
+    check("like reaches the player", "custom ADD_TO_COLLECTION" in fake_log())
+    outside()
     time.sleep(1.5)
     check("touching outside closes it", island_height() < 100)
     fake("song")
@@ -236,23 +251,20 @@ def functions():
     time.sleep(1.2)
     check("pulling the pill down opens it", island_height() > 300)
     shot("05-timer-card")
-    swipe(300, 80, 100, 80)
-    time.sleep(1)
-    swipe(300, 80, 100, 80)
+    controls = blobs()[2]
+    swipe(60, controls[1] + 36, 130, controls[1] + 36, 400)
     time.sleep(1)
     shot("06-controls")
-    swipe(60, 72, 130, 72, 400)
-    time.sleep(1)
     level = int(sh("settings get system screen_brightness") or 0)
     check(f"the brightness slider works (now {level})", level > 140 or level < 90)
-    tap(W / 2, 800)
+    outside()
     fake("clear")
 
     fake("call", 2.5)
     check("an incoming call opens by itself", island_height() > 300)
     shot("07-call")
     # Answer is the right-hand button.
-    tap(W * 0.74, 8 + 32 + 10 + 48 + 12 + 21)
+    tap(W * 0.74, blobs()[0][3] - 34)
     time.sleep(1)
     check("answer reaches the phone app", "answered" in fake_log())
     fake("clear")
@@ -276,8 +288,7 @@ def functions():
     fake("message", 3)
     check("messages open once turned on", island_height() > 300)
     shot("11-real-message")
-    # The row of buttons is under two lines of text.
-    tap(W / 2, 8 + 32 + 10 + 60 + 34)
+    tap(W / 2, blobs()[0][3] - 36)
     time.sleep(2.5)
     sh("input text On%smy%sway")
     time.sleep(1)
@@ -300,6 +311,8 @@ def functions():
     check("hidden in landscape", "mCurrentRotation=ROTATION_90" not in sh("dumpsys window displays") or re.search(r"Maze Island[^\n]*?NOT_TOUCHABLE", sh("dumpsys input")) is not None)
     sh("settings put system user_rotation 0")
     time.sleep(2)
+    extras()
+    side_bar()
     site_icons()
     widget()
     notes()
@@ -344,6 +357,53 @@ def press(attribute, value, last=False):
     return bool(found)
 
 
+def extras():
+    log = adb("logcat", "-d", "-s", "MazeIsland:I")
+    check(f"the weather is known ({(re.findall('weather: .*', log) or ['no line'])[-1]})", "weather: sky" in log)
+    # A song that really exists, to look up its words.
+    fake("known", 7)
+    log = adb("logcat", "-d", "-s", "MazeIsland:I")
+    check(f"lyrics are found ({(re.findall('lyrics: .*', log) or ['no line'])[-1]})", re.search(r"lyrics: \d+ lines", log) is not None)
+    tap(W / 2, 24)
+    time.sleep(2)
+    shot("70-lyrics")
+    outside()
+    fake("end")
+    check("edge light can be turned on", find_setting("Light up the edge for notifications"))
+    press("content-desc", "Warm screen")
+    time.sleep(1)
+    sh("input keyevent HOME")
+    time.sleep(1)
+    sh("am start -n com.mazedev.fake/.Main --es do message")
+    time.sleep(1.2)
+    shot("71-edge-light-and-warm")
+    time.sleep(3)
+    check("the edge light leaves again", "Maze Light" not in sh("dumpsys window windows"))
+    check("the warm screen is on", "Maze Warm" in sh("dumpsys window windows"))
+    fake("clear")
+    find_setting("Reset everything above")
+    time.sleep(2)
+    check("reset turns it off", "Maze Warm" not in sh("dumpsys window windows"))
+    find_setting("Notifications")
+    sh("input keyevent HOME")
+    time.sleep(1)
+
+
+def side_bar():
+    tap(W - 6, height / density * 0.4)
+    time.sleep(1.5)
+    shot("72-side-bar")
+    m = re.search(r"Maze Bar[^\n]*?touchableRegion=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", sh("dumpsys input"))
+    box = [int(v) / density for v in m.groups()] if m else [0] * 4
+    check(f"the side bar opens ({[round(v) for v in box]})", box[3] - box[1] > 250)
+    # Fourth from the top in the column at the edge.
+    tap(box[2] - 29, box[1] + 5 + 48 * 3.5)
+    time.sleep(3)
+    check("its Wi-Fi button works", re.search(r"START u0 [^\n]*panel.action.WIFI", adb("logcat", "-d")) is not None)
+    sh("input keyevent HOME")
+    time.sleep(1.5)
+
+
 def site_icons():
     # First a shortcut alone: its icon must show up without the site being in the notes.
     find_setting("Choose apps and websites")
@@ -358,8 +418,7 @@ def site_icons():
     tap(W / 2, 24)
     time.sleep(2)
     shot("61-shortcut-icon-island")
-    slow_swipe()
-    tap(W / 2, 800)
+    outside()
     check("a shortcut gets its icon by itself", re.search(r"icon for nrk.no: (\d+ px|had it)", adb("logcat", "-d", "-s", "MazeIsland:I")) is not None)
     for site in SITES:
         share("https://" + site)
@@ -497,18 +556,27 @@ def open_notes():
     time.sleep(1.5)
     tap(W / 2, 24)
     time.sleep(2)
-    swipe(300, 180, 100, 180)
-    time.sleep(1.5)
+
+
+def pad(what):
+    """Taps something in the notes blob, which is the last one, and the only one while typing."""
+    all_ = blobs()
+    if not all_:
+        say(f"     (nothing open to tap '{what}' in)")
+        return
+    l, t, r_, b = all_[-1]
+    x, y = dict(text=((l + r_) / 2, t + 90), done=(r_ - 38, t + 31), plus=(r_ - 28, t + 31), full=(r_ - 74, t + 31),
+                sites=(l + 147, t + 31), back=(l + 26, b - 21))[what]
+    tap(x, y)
 
 
 def notes():
     # Emulators have a hardware keyboard, which normally hides the one on screen.
     sh("settings put secure show_ime_with_hard_keyboard 1")
     H = height / density
-    done, plus, full, row = W - 50, W - 40, W - 86, 67
     open_notes()
     shot("40-notes-empty")
-    tap(W / 2, 150)
+    pad("text")
     time.sleep(3)
     shot("41-notes-keyboard")
     up = "mInputShown=true" in sh("dumpsys input_method")
@@ -523,29 +591,29 @@ def notes():
     sh("input keyevent ENTER")
     sh("input text eggs%stoo")
     time.sleep(1)
-    tap(done, row)
+    pad("done")
     time.sleep(1.5)
     shot("42-note-written")
-    tap(plus, row)
+    pad("plus")
     time.sleep(2)
     sh("input text Airship%sideas")
     time.sleep(1)
-    tap(done, row)
+    pad("done")
     time.sleep(1.5)
-    tap(38, 266)
+    pad("back")
     time.sleep(1)
     shot("43-two-pages")
-    tap(full, row)
+    pad("full")
     time.sleep(3)
     seen = screen_text()
     check("both notes are in the list", "Milk and bread" in seen and "Airship ideas" in seen)
     shot("44-notes-list")
 
     open_notes()
-    tap(159, row)
+    pad("sites")
     time.sleep(1)
     shot("45-websites-empty")
-    tap(plus, row)
+    pad("plus")
     time.sleep(2.5)
     sh("input text github.com")
     time.sleep(1)
@@ -558,10 +626,10 @@ def notes():
     sh(f"am start -a android.intent.action.SEND -t text/plain -n {NEW['package']}/.ShareActivity --es android.intent.extra.TEXT 'Remember the balloon'")
     time.sleep(9)
     open_notes()
-    tap(159, row)
+    pad("sites")
     time.sleep(1.5)
     shot("47-websites")
-    tap(full, row)
+    pad("full")
     time.sleep(3)
     seen = screen_text()
     check("a typed website is saved with its own title", "github.com" in seen and "GitHub" in seen)
@@ -678,7 +746,7 @@ def low_battery():
     time.sleep(2)
     shot("27-gray-apps")
     # Sixth shortcut: first in the second row.
-    tap(26 + (W - 52) / 10, 8 + 32 + 10 + 138 + 56)
+    tap(22 + (W - 44) / 10, blobs()[1][1] + 87)
     time.sleep(4)
     shot("30-website")
     opened = [l for l in adb("logcat", "-d").splitlines() if "START u0" in l and "VIEW" in l and NEW["package"] not in l.split("START")[0]]
@@ -710,7 +778,7 @@ def pinhole():
     time.sleep(2)
     check("the pinhole opens on a tap", island_height() > 300)
     shot("17-pinhole-open")
-    tap(W / 2, 800)
+    outside()
     time.sleep(1.5)
     fake("song", 5)
     shot("18-pinhole-song")
@@ -737,7 +805,7 @@ def compare():
         for _ in range(10):
             tap(W / 2, 24)
             time.sleep(1)
-            tap(W / 2, 800)
+            outside()
             time.sleep(1)
         say(f"     opening and closing it: {(cpu_ms(app) - before) / 10:.0f} ms of CPU each time")
         fake("end")

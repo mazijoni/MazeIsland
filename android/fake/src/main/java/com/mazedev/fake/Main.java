@@ -37,6 +37,12 @@ public final class Main extends Activity {
         nm.createNotificationChannel(new NotificationChannel("loud", "Loud", NotificationManager.IMPORTANCE_HIGH));
         switch (what) {
             case "song": play(c.getApplicationContext(), true); break;
+            case "known":
+                play(c.getApplicationContext(), true);
+                length = 200_000;
+                song("Blinding Lights", "The Weeknd");
+                length = 214_000;
+                break;
             case "pause": play(c.getApplicationContext(), false); break;
             case "end":
                 if (session != null) session.release();
@@ -116,10 +122,11 @@ public final class Main extends Activity {
     }
 
     private static Bitmap art;
+    private static long length = 214_000;
 
     private static void song(String title, String artist) {
         session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title)
-                .putString(MediaMetadata.METADATA_KEY_ARTIST, artist).putLong(MediaMetadata.METADATA_KEY_DURATION, 214_000)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, artist).putLong(MediaMetadata.METADATA_KEY_DURATION, length)
                 .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art).build());
     }
 

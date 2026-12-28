@@ -67,7 +67,7 @@ pub extern "system" fn Java_com_mazedev_island2_Native_create(
     _: jclass,
     bar: jboolean,
 ) -> jlong {
-    let engine = if bar {
+    let engine = if bar != 0 {
         Engine::Bar(Box::default())
     } else {
         Engine::Island(Box::default())
