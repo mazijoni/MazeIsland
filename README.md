@@ -7,11 +7,13 @@ This branch shares no code with the Kotlin version on `main`.
 ![Closed with a song, and the side bar](docs/more.jpg)
 ![The low battery warning](docs/battery.jpg)
 ![The Spotify widget on the home screen](docs/widget.jpg)
+![The order page, and the island after it](docs/order.jpg)
 ![The settings: tap the part of the island you want to change](docs/settings.jpg)
 
 ## What it does
 
 - **Blobs:** open, the camera and the status bar stay free. Everything gets a blob of its own below them, and you can touch the app in between
+- **Your order:** drag the blobs into the order you want, and switch off the ones you don't
 - **Acrylic:** what's behind the blobs is really blurred. You choose how dark and how blurry, or plain black. Android turns blur off during Battery Saver; then they get darker instead
 - **Music and video:** cover, colors from the cover, a wavy seek bar, lyrics, the player's own like button, swipe to skip
 - **Live activities:** timers, stopwatches, calls with answer and decline, navigation, downloads. Closed, a second one gets a bubble
@@ -20,7 +22,7 @@ This branch shares no code with the Kotlin version on `main`.
 - **Side bar:** a handle on the edge of the screen with quick buttons and your shortcuts
 - **Messages:** read and reply in the island. Off by default, so Android's own pop-ups are used
 - **Notes:** as many pages as you like, and a list of saved websites. Share a link or text from any app to save it. Hidden on the lock screen
-- **Spotify widget:** a big cover, like and shuffle, a bar you can tap to seek, what's next, and your playlists with their covers. Follows Spotify the moment something changes, and keeps the last song when it's closed. Without Spotify it follows any other player
+- **Spotify widget:** made of the same blobs, with the player at the top or bottom. A big cover, like and shuffle, a bar you can tap to seek, what's next, and your playlists with their covers. Follows Spotify the moment something changes, and keeps the last song when it's closed. Without Spotify it follows any other player
 - **Low battery:** at 20% in orange and at 10% and 5% in red, the screen around the camera fades to black with a battery ring around it. It shows the time left, and knows whether Battery Saver is on
 - **Alerts:** charging, charged enough, Battery Saver, sound mode, headphones, airplane mode
 - **Extras, off until you turn them on:** light around the edge for notifications, a warm screen for the evening, shake for the flashlight
