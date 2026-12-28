@@ -302,7 +302,8 @@ public final class SpotifyWidget extends AppWidgetProvider {
         return v;
     }
 
-    private static PlaybackState.CustomAction find(List<PlaybackState.CustomAction> all, String... words) {
+    static PlaybackState.CustomAction find(List<PlaybackState.CustomAction> all, String... words) {
+        if (all == null) return null;
         for (String w : words) {
             for (PlaybackState.CustomAction a : all) {
                 if ((a.getAction() + " " + a.getName()).toLowerCase(Locale.ROOT).contains(w)) return a;

@@ -32,8 +32,8 @@ import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
 /**
- * The app's only use of the internet: the icon and title of websites someone added, and the name and cover of playlists,
- * asked from the site itself and kept on the phone. No search engine or icon service gets to know about them.
+ * Everything the app asks the internet: the icon and title of websites someone added and the name and cover of playlists,
+ * from the site itself and kept on the phone. {@link Facts} asks for the weather and {@link Lyrics} for a song's words. No search engine or icon service gets to know about them.
  */
 final class Web {
     private static final int PAGE_LIMIT = 1_500_000, PICTURE_LIMIT = 3_000_000, SIZE = 192, GOOD = 96;
@@ -227,7 +227,7 @@ final class Web {
         return get(url, limit, cut, AGENT);
     }
 
-    private static Response get(String url, int limit, boolean cut, String agent) {
+    static Response get(String url, int limit, boolean cut, String agent) {
         Response r = new Response();
         Map<String, String> cookies = new HashMap<>();
         try {

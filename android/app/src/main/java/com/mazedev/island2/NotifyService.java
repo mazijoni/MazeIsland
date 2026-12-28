@@ -259,7 +259,8 @@ public final class NotifyService extends NotificationListenerService {
     // ---- messages ----
 
     private void message(StatusBarNotification s, RankingMap rankings) {
-        if (!enabled("notes")) return;
+        boolean light = enabled("edge_light");
+        if (!light && !enabled("notes")) return;
         Notification n = s.getNotification();
         if (s.getPackageName().equals(getPackageName()) || s.isOngoing() || n.extras.containsKey(Notification.EXTRA_MEDIA_SESSION)
                 || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0
@@ -279,6 +280,8 @@ public final class NotifyService extends NotificationListenerService {
         }
         String title = string(n.extras, Notification.EXTRA_TITLE), text = lastMessage(n.extras);
         if (title.isEmpty() && text.isEmpty()) return;
+        if (light && Hub.island != null) Hub.island.light((int) color(n));
+        if (!enabled("notes")) return;
         Entry e = entry(s, false);
         boolean hide = false;
         if (getSystemService(KeyguardManager.class).isKeyguardLocked()) {
@@ -305,8 +308,7 @@ public final class NotifyService extends NotificationListenerService {
     }
 
     private boolean enabled(String key) {
-        for (Prefs.Spec p : Prefs.specs()) if (p.key.equals(key)) return Prefs.get(this, p) != 0;
-        return false;
+        return Prefs.get(this, key) != 0;
     }
 
     private static String lastMessage(Bundle x) {
@@ -363,7 +365,7 @@ public final class NotifyService extends NotificationListenerService {
     }
 
     void act(int code, int key, float value) {
-        if (code <= Native.DO_MEDIA_OPEN) {
+        if (code <= Native.DO_MEDIA_OPEN || code == Native.DO_MEDIA_LIKE) {
             if (media != null) media.act(code, key, value);
             return;
         }

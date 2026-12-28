@@ -51,16 +51,21 @@ settings! {
     "Closed" {
         closed "Shape when closed" "Pinhole hides the island over the camera until there's music, a timer or a call. Always pinhole waits for your tap." Kind::Choice(&["Pill", "Pinhole", "Always pinhole"]) => 0.0;
         hole "Pinhole size" "" slide(14.0, 48.0, 1.0, "") => 26.0;
-        blend "Fade the area around the camera" "A soft shadow around the closed pinhole. The music player always blends in." Kind::Toggle => 0.0;
+        blend "Fade the area around the camera" "A soft shadow around the closed pinhole." Kind::Toggle => 0.0;
     }
     "Look" {
+        style "Style" "Acrylic is see-through and blurs what's behind it. Android turns the blur off during Battery Saver." Kind::Choice(&["Acrylic", "Black"]) => 0.0;
+        darkness "Acrylic darkness" "" slide(20.0, 95.0, 5.0, "%") => 60.0;
+        blur "Acrylic blur" "" slide(0.0, 100.0, 5.0, "%") => 60.0;
+        glass_pill "Acrylic when closed too" "Off keeps the small island black." Kind::Toggle => 1.0;
         idle_pill "Show when nothing is happening" "Off hides it until there's something to show." Kind::Toggle => 1.0;
-        roundness "Corner roundness when open" "" slide(8.0, 48.0, 1.0, "") => 34.0;
+        roundness "Corner roundness when open" "" slide(8.0, 40.0, 1.0, "") => 26.0;
         bounce "Bounce" "" slide(0.0, 100.0, 5.0, "%") => 35.0;
         backdrop "Album cover behind the player" "" Kind::Toggle => 1.0;
         colors "Colors from the album cover" "Off uses plain white." Kind::Toggle => 1.0;
         gray_apps "Gray app icons" "Takes the color out of the shortcuts in the island." Kind::Toggle => 0.0;
         wavy "Wavy progress bar" "Moves while a song plays and goes flat when it's paused." Kind::Toggle => 1.0;
+        lyrics "Lyrics in the player" "Looks up the song's words at lrclib.net, which then sees its title and artist." Kind::Toggle => 1.0;
         equalizer "Moving equalizer" "Off saves a little battery while music plays. It also rests during Battery Saver." Kind::Toggle => 1.0;
     }
     "Gestures" {
@@ -75,9 +80,28 @@ settings! {
         notes "Notifications" "Messages open in the island and you can reply there. Android's own pop-ups still show too." Kind::Toggle => 0.0;
         alerts "Charging, sound mode and headphones" "" Kind::Toggle => 1.0;
         low_battery "Low battery" "At 20% in orange, at 10% and 5% in red." Kind::Toggle => 1.0;
-        notebook "Notes tab" "Your own notes and saved websites. Never on the lock screen." Kind::Toggle => 1.0;
+        charge_limit "Tell me when it's charged to" "0 is off." slide(0.0, 100.0, 5.0, "%") => 0.0;
+        notebook "Notes" "Your own notes and saved websites. Never on the lock screen." Kind::Toggle => 1.0;
         lock_screen "Show on the lock screen" "Private messages stay hidden there." Kind::Toggle => 1.0;
         landscape "Show in landscape" "" Kind::Toggle => 0.0;
+    }
+    "Blobs when open" {
+        shortcuts "Shortcuts" "Your apps and websites." Kind::Toggle => 1.0;
+        weather "Weather" "From open-meteo.com. Choose your place above." Kind::Toggle => 1.0;
+        network "Internet speed" "" Kind::Toggle => 1.0;
+        memory "Memory" "" Kind::Toggle => 1.0;
+        alarm "Next alarm" "" Kind::Toggle => 1.0;
+        power "Charging speed" "While it's charging." Kind::Toggle => 1.0;
+    }
+    "Side bar" {
+        bar "Side bar" "A small handle on the edge of the screen. Tap it for quick buttons and your shortcuts." Kind::Choice(&["Off", "Right", "Left"]) => 1.0;
+        bar_place "Handle height" "" slide(10.0, 90.0, 2.0, "%") => 40.0;
+        bar_size "Handle size" "" slide(30.0, 120.0, 5.0, "") => 60.0;
+    }
+    "Extras" {
+        edge_light "Light up the edge for notifications" "In the app's color." Kind::Toggle => 0.0;
+        tint "Warm screen" "A calm orange over everything, for the evening." slide(0.0, 60.0, 5.0, "%") => 0.0;
+        shake "Shake for the flashlight" "" Kind::Toggle => 0.0;
     }
 }
 

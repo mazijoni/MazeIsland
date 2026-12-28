@@ -4,6 +4,8 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.Icon;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSession;
@@ -56,6 +58,9 @@ final class MediaWatcher implements MediaSessionManager.OnActiveSessionsChangedL
         String artOf = "";
         int accent = 0xFFFFFFFF;
         boolean cover, icon, shown;
+        int likeIcon;
+        PlaybackState.CustomAction like;
+        String wordsOf = "";
         Bitmap large, backdrop;
 
         Player(MediaController c) {
@@ -92,7 +97,7 @@ final class MediaWatcher implements MediaSessionManager.OnActiveSessionsChangedL
         void drop() {
             controller.unregisterCallback(this);
             hide();
-            for (int i = 1; i <= 3; i++) Hub.picture(key * 4 + i, null);
+            for (int i = 0; i <= 3; i++) Hub.picture(key * 4 + i, null);
             Hub.forget(name);
             widget();
         }
@@ -122,11 +127,36 @@ final class MediaWatcher implements MediaSessionManager.OnActiveSessionsChangedL
                     MediaMetadata.METADATA_KEY_ALBUM_ARTIST);
             loadArt(meta, title + artist);
             shown = true;
+            findLike(state);
+            long duration = meta.getLong(MediaMetadata.METADATA_KEY_DURATION);
             Hub.event(Native.MEDIA, title + Native.SEP + artist, key, icon ? key * 4 + 3 : 0, cover ? key * 4 + 1 : 0,
                     cover ? key * 4 + 2 : 0, accent, playing ? 1 : 0, position, speed,
-                    meta.getLong(MediaMetadata.METADATA_KEY_DURATION),
-                    (state.getActions() & PlaybackState.ACTION_SEEK_TO) != 0 ? 1 : 0);
+                    duration, (state.getActions() & PlaybackState.ACTION_SEEK_TO) != 0 ? 1 : 0, likeIcon != 0 ? key * 4 : 0);
+            if (playing) findWords(title, artist, duration);
             widget();
+        }
+
+        /** The heart, plus or thumb the player offers, with its own picture so it always shows the real state. */
+        private void findLike(PlaybackState state) {
+            like = SpotifyWidget.find(state.getCustomActions(), "collection", "like", "favorite", "heart", "thumb");
+            int wanted = like == null ? 0 : like.getIcon();
+            if (wanted == likeIcon) return;
+            likeIcon = wanted;
+            Drawable d = wanted == 0 ? null : Icon.createWithResource(controller.getPackageName(), wanted).loadDrawable(context);
+            if (d == null) likeIcon = 0;
+            Hub.picture(key * 4, d == null ? null : Apps.draw(d, iconSize));
+        }
+
+        private void findWords(String title, String artist, long duration) {
+            String song = title + artist;
+            if (song.equals(wordsOf) || title.isEmpty() || artist.isEmpty() || duration < 20_000 || Prefs.get(context, "lyrics") == 0
+                    || !Lyrics.isMusicApp(context, controller.getPackageName())) {
+                return;
+            }
+            wordsOf = song;
+            Lyrics.find(title, artist, duration, words -> {
+                if (shown && song.equals(wordsOf)) Hub.event(Native.LYRICS, words, key);
+            });
         }
 
         private void loadArt(MediaMetadata meta, String song) {
@@ -321,6 +351,9 @@ final class MediaWatcher implements MediaSessionManager.OnActiveSessionsChangedL
                     break;
                 case Native.DO_MEDIA_SEEK:
                     t.seekTo((long) value);
+                    break;
+                case Native.DO_MEDIA_LIKE:
+                    if (p.like != null) t.sendCustomAction(p.like, null);
                     break;
                 case Native.DO_MEDIA_OPEN:
                     if (!NotifyService.send(context, p.controller.getSessionActivity(), null)) {

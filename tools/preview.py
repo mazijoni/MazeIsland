@@ -19,12 +19,12 @@ const pic=id=>{const c=document.createElement('canvas');c.width=c.height=96;cons
   l.addColorStop(0,`hsl(${h} 80% 60%)`);l.addColorStop(1,`hsl(${h+(id<4?300:40)} 70% 35%)`);g.fillStyle=l;g.fillRect(0,0,96,96);
   if(id==2){g.fillStyle='#ffe2b0';g.beginPath();g.arc(48,52,20,0,7);g.fill()}return c};
 for(const s of SCENES){
-  const d=document.createElement('div');d.textContent=s.name;const c=document.createElement('canvas');c.width=822;c.height=560;c.style.cssText='width:411px;height:280px;display:block;background:linear-gradient(#5b7086,#3c4c5c)';
+  const d=document.createElement('div');d.textContent=s.name;const c=document.createElement('canvas');const H=/open|nothing/.test(s.name)?840:280;c.width=822;c.height=2*H;c.style.cssText=`width:411px;height:${H}px;display:block;background:radial-gradient(circle at 30% 20%,#ffd9a0,transparent 45%),radial-gradient(circle at 80% 60%,#6fd0ff,transparent 50%),linear-gradient(#e9d5f5,#3c6c8c)`;
   d.append(c);document.body.append(d);const g=c.getContext('2d');g.scale(2,2);
   const text={},icon={};let p=s.prep,i=0;
   while(i<p.length){ if(p[i]==20){text[p[i+1]]=String.fromCharCode(...p.slice(i+3,i+3+p[i+2]));i+=3+p[i+2]}
     else if(p[i]==21){const w=p.slice(i+3,i+3+p[i+2]),P=new Path2D();let j=0;while(j<w.length){const v=w[j++],n=[2,2,4,6,0][v],a=w.slice(j,j+n).map(f);j+=n;
-      [()=>P.moveTo(...a),()=>P.lineTo(...a),()=>P.quadraticCurveTo(...a),()=>P.bezierCurveTo(...a),()=>P.closePath()][v]()}icon[p[i+1]]=P;i+=3+p[i+2]} else i+=4 }
+      [()=>P.moveTo(...a),()=>P.lineTo(...a),()=>P.quadraticCurveTo(...a),()=>P.bezierCurveTo(...a),()=>P.closePath()][v]()}icon[p[i+1]]=P;i+=3+p[i+2]} else i+=p[i]==22?4:p[i]==23?12:5 }
   const q=s.draw,rr=(k)=>{const[l,t,r,b,R]=q.slice(k,k+5).map(f);g.beginPath();g.roundRect(l,t,r-l,b-t,R)};
   const cut=(s,m)=>{if(g.measureText(s).width<=m)return s;while(s&&g.measureText(s+'…').width>m)s=s.slice(0,-1);return s+'…'};
   for(i=0;i<q.length;){switch(q[i]){
@@ -40,6 +40,7 @@ for(const s of SCENES){
     case 10:{const[l,t,r,b,a,w,k]=q.slice(i+1,i+8).map(f);g.beginPath();g.arc((l+r)/2,(t+b)/2,(r-l)/2,a*Math.PI/180,(a+w)*Math.PI/180);g.lineWidth=k;g.lineCap='round';g.strokeStyle=hex(q[i+8]);g.stroke();i+=9;break}
     case 11:{const[x,y,rx,ry,k,a]=q.slice(i+1,i+7).map(f);g.save();g.globalAlpha=a;g.translate(x,y);g.scale(rx,ry);const G=g.createRadialGradient(0,0,0,0,0,1);[[0,1],[k,1],[k+(1-k)*.25,.84],[k+(1-k)*.5,.5],[k+(1-k)*.75,.16],[1,0]].forEach(([o,v])=>G.addColorStop(o,`rgba(0,0,0,${v})`));g.fillStyle=G;g.fillRect(-1,-1,2,2);g.restore();i+=7;break}
     case 12:{const[L,R,y,h,w,ph,k]=q.slice(i+1,i+8).map(f);g.beginPath();for(let x=L;x<=R;x+=1)g.lineTo(x,y+h*Math.sin(2*Math.PI*((x-L)/w-ph)));g.lineWidth=k;g.lineCap=g.lineJoin='round';g.strokeStyle=hex(q[i+8]);g.stroke();i+=9;break}
+    case 13:{rr(i+1);g.fillStyle=hex(q[i+6]);g.fill();g.lineWidth=1;g.strokeStyle=`rgba(255,255,255,${.16*f(q[i+7])})`;g.stroke();i+=8;break}
     default:throw q[i]}}
   g.fillStyle='#000';g.beginPath();g.arc(s.name.startsWith('corner')?55.5:205.5,24,12,0,7);g.fill(); // the camera hole
 

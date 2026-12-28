@@ -4,79 +4,98 @@ import android.accessibilityservice.AccessibilityService;
 import android.app.KeyguardManager;
 import android.content.Intent;
 import android.content.res.Configuration;
-import android.graphics.PixelFormat;
+import android.graphics.Bitmap;
 import android.graphics.Rect;
-import android.graphics.Region;
 import android.net.Uri;
 import android.os.Build;
-import android.view.AttachedSurfaceControl;
-import android.view.Gravity;
+import android.provider.Settings;
 import android.view.HapticFeedbackConstants;
+import android.view.WindowInsets;
 import android.view.WindowManager;
-import android.view.WindowManager.LayoutParams;
 import android.view.accessibility.AccessibilityEvent;
 import android.widget.Toast;
 
-/** Owns the island's window. Accessibility is the only kind of overlay Android lets sit above the status bar. */
-public final class IslandService extends AccessibilityService implements IslandView.Host {
-    IslandView view;
+import java.util.function.Consumer;
+
+/** Owns the windows. Accessibility is the only kind of overlay Android lets sit above the status bar. */
+public final class IslandService extends AccessibilityService {
+    Facts facts;
+    private Overlay island, bar;
+    private Plates plates;
+    private Extras extras;
     private Phone phone;
     private WindowManager windows;
-    private LayoutParams params;
-    private final Region region = new Region();
     private float density;
+    private Consumer<Boolean> blurWatcher;
 
     @Override
     protected void onServiceConnected() {
         remove();
         density = getResources().getDisplayMetrics().density;
         windows = getSystemService(WindowManager.class);
-        view = new IslandView(this, this);
-        params = new LayoutParams(LayoutParams.MATCH_PARENT, 1, LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                LayoutParams.FLAG_NOT_FOCUSABLE | LayoutParams.FLAG_NOT_TOUCH_MODAL | LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                        | LayoutParams.FLAG_LAYOUT_NO_LIMITS | LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
-                        | LayoutParams.FLAG_HARDWARE_ACCELERATED,
-                PixelFormat.TRANSLUCENT);
-        params.gravity = Gravity.TOP | Gravity.LEFT;
-        params.layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-        params.setFitInsetsTypes(0);
-        params.setTitle("Maze Island");
-        params.windowAnimations = 0;
-        // The island is at the top already; the keyboard never needs to push it around.
-        params.softInputMode = LayoutParams.SOFT_INPUT_ADJUST_NOTHING;
-        // Android keeps the touch area only once the window really has its size, which on a busy phone can take a while.
-        view.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol || b - t != ob - ot) {
-                Hub.MAIN.removeCallbacks(sendRegion);
-                Hub.MAIN.postDelayed(sendRegion, 50);
-                Hub.MAIN.postDelayed(sendRegion, 1000);
-            }
-        });
-        windows.addView(view, params);
-
+        // Order matters: whatever is added later is in front.
+        plates = new Plates(this);
+        bar = new Overlay(this, windows, plates, true);
+        island = new Overlay(this, windows, plates, false);
         Hub.island = this;
         sendScreen();
         Fit.first(this, windows);
         Prefs.sendAll(this);
+        if (Build.VERSION.SDK_INT >= 31) {
+            // Off during Battery Saver, and on phones that can't do it.
+            blurWatcher = on -> event(Native.STATE, "", Native.BLUR, on ? 1 : 0);
+            windows.addCrossWindowBlurEnabledListener(blurWatcher);
+        }
         phone = new Phone(this);
         phone.start();
+        extras = new Extras(this, windows, phone::toggleTorch);
+        facts = new Facts(this);
+        facts.start();
         Apps.send(this);
         Notes.get(this).send();
         if (Hub.notify != null) Hub.notify.sendAll();
     }
 
+    void event(int kind, String text, double... nums) {
+        if (island == null) return;
+        island.view.event(kind, text, nums);
+        if (kind == Native.SCREEN || kind == Native.SETTING || kind == Native.STATE || kind == Native.APPS) bar.view.event(kind, text, nums);
+    }
+
+    void picture(int id, Bitmap b) {
+        IslandView.picture(id, b);
+        if (island == null) return;
+        island.view.invalidate();
+        bar.view.invalidate();
+    }
+
+    void settingChanged() {
+        if (extras != null) extras.update();
+    }
+
+    void light(int color) {
+        if (extras != null) extras.light(color);
+    }
+
+    void screen(boolean on) {
+        if (extras != null) extras.screen(on);
+        if (on && facts != null) facts.weather(false);
+    }
+
     private void sendScreen() {
         Rect bounds = windows.getMaximumWindowMetrics().getBounds();
-        view.event(Native.SCREEN, "", bounds.width() / density);
-        view.event(Native.STATE, "", Native.LANDSCAPE, bounds.width() > bounds.height() && Math.min(bounds.width(), bounds.height()) < 600 * density ? 1 : 0);
+        int top = windows.getMaximumWindowMetrics().getWindowInsets()
+                .getInsetsIgnoringVisibility(WindowInsets.Type.statusBars() | WindowInsets.Type.displayCutout()).top;
+        event(Native.SCREEN, "", bounds.width() / density, bounds.height() / density, top / density);
+        event(Native.STATE, "", Native.LANDSCAPE, bounds.width() > bounds.height() && Math.min(bounds.width(), bounds.height()) < 600 * density ? 1 : 0);
         boolean locked = getSystemService(KeyguardManager.class).isKeyguardLocked();
-        view.event(Native.STATE, "", Native.LOCKED, locked ? 1 : 0);
+        event(Native.STATE, "", Native.LOCKED, locked ? 1 : 0);
     }
 
     @Override
     public void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
-        if (view == null) return;
+        if (island == null) return;
         if (config.densityDpi != Math.round(density * 160)) onServiceConnected();
         else sendScreen();
     }
@@ -94,11 +113,18 @@ public final class IslandService extends AccessibilityService implements IslandV
     }
 
     private void remove() {
-        if (view == null) return;
+        if (island == null) return;
+        if (blurWatcher != null && Build.VERSION.SDK_INT >= 31) windows.removeCrossWindowBlurEnabledListener(blurWatcher);
+        blurWatcher = null;
         phone.stop();
-        view.release();
-        windows.removeViewImmediate(view);
-        view = null;
+        facts.stop();
+        extras.stop();
+        island.remove();
+        bar.remove();
+        plates.release();
+        island = bar = null;
+        facts = null;
+        extras = null;
         if (Hub.island == this) Hub.island = null;
     }
 
@@ -109,67 +135,9 @@ public final class IslandService extends AccessibilityService implements IslandV
     @Override
     public void onInterrupt() {}
 
-    // ---- window ----
-
-    /**
-     * The window spans the screen's width, so growing it never moves what's drawn, and only its height changes. Touches
-     * beside the island fall through to the app below. Android 11 and 12 can't do that, so there the window is as narrow
-     * as the pill until it opens.
-     */
-    @Override
-    public void place(float height, float left, float top, float right, float bottom, boolean typing) {
-        boolean changed = false;
-        int h = Math.round(height * density);
-        if (params.height != h) {
-            params.height = h;
-            changed = true;
-        }
-        boolean hidden = right <= left || bottom <= top;
-        int flags = params.flags & ~(LayoutParams.FLAG_NOT_FOCUSABLE | LayoutParams.FLAG_NOT_TOUCHABLE);
-        if (!typing) flags |= LayoutParams.FLAG_NOT_FOCUSABLE;
-        if (hidden) flags |= LayoutParams.FLAG_NOT_TOUCHABLE;
-        if (params.flags != flags) {
-            params.flags = flags;
-            changed = true;
-        }
-        if (Build.VERSION.SDK_INT < 33) {
-            boolean small = height < 200;
-            int x = small ? Math.round(left * density) : 0;
-            int w = small ? Math.max(1, Math.round((right - left) * density)) : LayoutParams.MATCH_PARENT;
-            if (params.x != x || params.width != w) {
-                params.x = x;
-                params.width = w;
-                view.originX = x / density;
-                view.invalidate();
-                changed = true;
-            }
-        }
-        if (changed) windows.updateViewLayout(view, params);
-        if (Build.VERSION.SDK_INT >= 33 && !hidden) {
-            int l = (int) (left * density), t = (int) (top * density), r = (int) (right * density), b = (int) (bottom * density);
-            Rect old = region.getBounds();
-            if (old.left != l || old.top != t || old.right != r || old.bottom != b) {
-                region.set(l, t, r, b);
-                sendRegion.run();
-            }
-            if (changed) {
-                // Android clips the area to the window it knew at that moment, so repeat it once the new size is in place.
-                Hub.MAIN.removeCallbacks(sendRegion);
-                Hub.MAIN.postDelayed(sendRegion, 300);
-            }
-        }
-    }
-
-    private final Runnable sendRegion = () -> {
-        if (view == null || Build.VERSION.SDK_INT < 33) return;
-        AttachedSurfaceControl surface = view.getRootSurfaceControl();
-        if (surface != null) surface.setTouchableRegion(region);
-    };
-
     // ---- actions ----
 
-    @Override
-    public void act(int code, int key, float value) {
+    void act(IslandView view, int code, int key, float value) {
         switch (code) {
             case Native.DO_HAPTIC:
                 view.performHapticFeedback(key == 0 ? HapticFeedbackConstants.CLOCK_TICK : HapticFeedbackConstants.CONTEXT_CLICK);
@@ -182,6 +150,16 @@ public final class IslandService extends AccessibilityService implements IslandV
                 break;
             case Native.DO_SAVER:
                 Apps.start(this, new Intent(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS));
+                break;
+            case Native.DO_WATCH:
+                if (facts != null) facts.watch(key == 1);
+                break;
+            case Native.DO_INFO_OPEN:
+                if (facts != null) facts.open(key);
+                break;
+            case Native.DO_BAR:
+                // The bar has to be gone first, or it's in the picture.
+                Hub.MAIN.postDelayed(() -> button(key), key == Native.BAR_SCREENSHOT ? 450 : 80);
                 break;
             case Native.DO_APP:
                 Apps.open(this, key);
@@ -220,6 +198,17 @@ public final class IslandService extends AccessibilityService implements IslandV
                 if (code >= Native.DO_BRIGHTNESS && code <= Native.DO_ROTATE) phone.set(code, value);
                 else if (key < 0) Demo.act(code, key);
                 else if (Hub.notify != null) Hub.notify.act(code, key, value);
+        }
+    }
+
+    private void button(int key) {
+        switch (key) {
+            case Native.BAR_SCREENSHOT: performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT); break;
+            case Native.BAR_LOCK: performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN); break;
+            case Native.BAR_POWER: performGlobalAction(GLOBAL_ACTION_POWER_DIALOG); break;
+            case Native.BAR_WIFI: Apps.start(this, new Intent(Settings.Panel.ACTION_WIFI)); break;
+            case Native.BAR_DATA: Apps.start(this, new Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)); break;
+            default: Apps.start(this, new Intent(this, SettingsActivity.class));
         }
     }
 

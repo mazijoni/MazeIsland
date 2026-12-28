@@ -20,7 +20,7 @@ final class Hub {
     private static final HashMap<String, Integer> keys = new HashMap<>();
     private static int lastKey = 100;
 
-    /** A small number for each notification or player. Pictures use {@code key * 4 + 1..3}. */
+    /** A small number for each notification or player. Pictures use {@code key * 4 + 0..3}. */
     static int key(String name) {
         Integer k = keys.get(name);
         if (k == null) keys.put(name, k = ++lastKey);
@@ -32,11 +32,11 @@ final class Hub {
     }
 
     static void event(int kind, String text, double... nums) {
-        if (island != null && island.view != null) island.view.event(kind, text, nums);
+        if (island != null) island.event(kind, text, nums);
     }
 
     static void picture(int id, Bitmap b) {
-        if (island != null && island.view != null) island.view.picture(id, b);
+        if (island != null) island.picture(id, b);
     }
 
     private Hub() {}

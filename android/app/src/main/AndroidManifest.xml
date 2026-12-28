@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Only for the icons and titles of websites and playlists you add, see Web.java. -->
+    <!-- Icons and titles of websites and playlists you add, the weather, and lyrics. See Web.java, Facts.java and Lyrics.java. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only whether it's Wi-Fi or mobile, for the internet speed. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 

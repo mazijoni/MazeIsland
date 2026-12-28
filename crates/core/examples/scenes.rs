@@ -16,7 +16,8 @@ impl Rig {
             now: 1000.0,
             prep: vec![],
         };
-        r.ev(ev::SCREEN, "", &[411.0]);
+        r.ev(ev::SCREEN, "", &[411.0, 915.0, 48.0]);
+        r.ev(ev::STATE, "", &[state::BLUR as f64, 1.]);
         r.ev(ev::CLOCK, "21:47", &[]);
         r.ev(ev::APPS, "", &[10., 11., 12., 13., 14., 15., 16.]);
         for (k, v) in [
@@ -35,7 +36,8 @@ impl Rig {
     fn step(&mut self, ms: f64) {
         self.now += ms;
         let out = self.i.frame(self.now);
-        self.prep.extend_from_slice(&out[16..out[0] as usize]);
+        self.prep
+            .extend_from_slice(&out[maze_core::list::HEADER..out[0] as usize]);
     }
     fn run(&mut self, ms: f64) {
         for _ in 0..(ms / 8.0) as i32 {
@@ -101,6 +103,18 @@ fn scene(name: &str, setup: impl Fn(&mut Rig)) {
     let mut r = Rig::new();
     setup(&mut r);
     r.shot(name);
+}
+
+fn facts(r: &mut Rig) {
+    r.ev(ev::INFO, "Oslo", &[0., 2., 4., 6., -1.]);
+    r.ev(ev::INFO, "Wi-Fi", &[1., 2.4e6, 8e4, 1.]);
+    r.ev(ev::INFO, "", &[2., 5.2, 7.6]);
+    r.ev(ev::INFO, "07:00\u{1f}Monday", &[3., 1.]);
+    r.ev(
+        ev::PAD,
+        "Airship ideas\nPropellers on both sides so it turns right too",
+        &[0., 3.],
+    );
 }
 
 fn bench() {
@@ -188,71 +202,38 @@ fn main() {
         r.ev(ev::ALERT, "Pixel Buds Pro", &[4., 0.]);
         r.run(700.)
     });
-    for ms in [60., 120., 200.] {
+    for ms in [50., 100., 170.] {
         scene(&format!("opening {ms} ms"), move |r| {
+            facts(r);
             r.song(true);
             r.run(700.);
             r.ev(ev::OPEN, "", &[]);
             r.run(ms)
         });
     }
-    scene("player", |r| {
+    scene("open with music", |r| {
+        facts(r);
         r.song(true);
         r.run(700.);
         r.ev(ev::OPEN, "", &[]);
         r.run(900.)
     });
-    scene("paused", |r| {
-        r.song(false);
-        r.ev(ev::OPEN, "", &[]);
-        r.run(900.)
-    });
-    scene("controls", |r| {
-        r.ev(ev::STATE, "", &[2., 1.]);
-        r.ev(ev::OPEN, "", &[]);
-        r.run(900.)
-    });
-    for (name, taps) in [
-        ("notes", vec![]),
-        ("notes, delete", vec![(379., 266.)]),
-        ("websites", vec![(150., 67.)]),
-        ("add a website", vec![(150., 67.), (379., 67.)]),
-    ] {
-        scene(name, |r| {
-            r.ev(ev::PAD, "Airship ideas\nPropellers on both sides so it turns right too\n- 4 burners\n- ask Sam about the balloon 🎈", &[1., 3.]);
-            for (i, t) in [
-                "VG – Nyheter, sport og været\u{1f}vg.no",
-                "Create Wiki\u{1f}create.fandom.com",
-                "Maze Development\u{1f}maze-development.com",
-                "x",
-            ]
-            .iter()
-            .enumerate()
-            {
-                r.ev(ev::SITE, t, &[i as f64, 4., 13. + i as f64]);
-            }
-            r.ev(
-                ev::SETTING,
-                "",
-                &[maze_core::settings::Set::double_tap as usize as f64, 6.],
-            );
-            let mut tap = |x, y, ms| {
-                r.i.touch(r.now, 0, x, y);
-                r.i.touch(r.now, 1, x, y);
-                r.run(ms)
-            };
-            tap(205., 24., 40.);
-            tap(205., 24., 1000.);
-            for &(x, y) in &taps {
-                tap(x, y, 200.);
-            }
-        });
-    }
-    scene("timer card", |r| {
+    scene("open, lyrics, timer", |r| {
+        facts(r);
         r.song(true);
         r.timer();
+        r.ev(ev::LYRICS, "[01:20]These are the words right now", &[1.]);
+        r.ev(ev::STATE, "", &[2., 0.6]);
+        r.ev(ev::STATE, "", &[3., 1.]);
         r.ev(ev::OPEN, "", &[]);
-        r.run(900.)
+        r.run(1300.)
+    });
+    scene("nothing going on", |r| {
+        facts(r);
+        r.ev(ev::STATE, "", &[state::CHARGING as f64, 1.]);
+        r.ev(ev::INFO, "", &[4., 18.4, 31., 52.]);
+        r.ev(ev::OPEN, "", &[]);
+        r.run(1300.)
     });
     scene("incoming call", |r| {
         r.call(3.);

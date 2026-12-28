@@ -5,7 +5,7 @@
 #![allow(clippy::missing_safety_doc)]
 
 use jni_sys::*;
-use maze_core::{Island, art, settings};
+use maze_core::{Bar, Island, art, settings};
 
 type Env = *mut JNIEnv;
 
@@ -16,9 +16,24 @@ macro_rules! jni {
     };
 }
 
-unsafe fn island<'a>(handle: jlong) -> &'a mut Island {
+/// The island or the side bar. Both take the same events and give the same kind of list.
+enum Engine {
+    Island(Box<Island>),
+    Bar(Box<Bar>),
+}
+
+macro_rules! both {
+    ($handle:expr, $e:ident => $call:expr) => {
+        match engine($handle) {
+            Engine::Island($e) => $call,
+            Engine::Bar($e) => $call,
+        }
+    };
+}
+
+unsafe fn engine<'a>(handle: jlong) -> &'a mut Engine {
     // SAFETY: Java only passes handles from `create`, never after `destroy`, and only on the main thread.
-    unsafe { &mut *(handle as *mut Island) }
+    unsafe { &mut *(handle as *mut Engine) }
 }
 
 /// UTF-16, so emoji survive (JNI's own UTF-8 variant mangles them).
@@ -47,8 +62,17 @@ unsafe fn copy_out(env: Env, list: &[i32], out: jintArray) -> jint {
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_mazedev_island2_Native_create(_: Env, _: jclass) -> jlong {
-    Box::into_raw(Box::new(Island::new())) as jlong
+pub extern "system" fn Java_com_mazedev_island2_Native_create(
+    _: Env,
+    _: jclass,
+    bar: jboolean,
+) -> jlong {
+    let engine = if bar {
+        Engine::Bar(Box::default())
+    } else {
+        Engine::Island(Box::default())
+    };
+    Box::into_raw(Box::new(engine)) as jlong
 }
 
 #[unsafe(no_mangle)]
@@ -57,7 +81,7 @@ pub unsafe extern "system" fn Java_com_mazedev_island2_Native_destroy(
     _: jclass,
     handle: jlong,
 ) {
-    unsafe { drop(Box::from_raw(handle as *mut Island)) }
+    unsafe { drop(Box::from_raw(handle as *mut Engine)) }
 }
 
 #[unsafe(no_mangle)]
@@ -82,7 +106,7 @@ pub unsafe extern "system" fn Java_com_mazedev_island2_Native_event(
             len as jsize,
             buf.as_mut_ptr()
         );
-        island(handle).event(now, kind, &text, &buf[..len]);
+        both!(handle, e => e.event(now, kind, &text, &buf[..len]));
     }
 }
 
@@ -96,7 +120,7 @@ pub unsafe extern "system" fn Java_com_mazedev_island2_Native_touch(
     x: jfloat,
     y: jfloat,
 ) {
-    unsafe { island(handle).touch(now, action, x, y) }
+    unsafe { both!(handle, e => e.touch(now, action, x, y)) }
 }
 
 #[unsafe(no_mangle)]
@@ -107,7 +131,7 @@ pub unsafe extern "system" fn Java_com_mazedev_island2_Native_frame(
     now: jdouble,
     out: jintArray,
 ) -> jint {
-    unsafe { copy_out(env, island(handle).frame(now), out) }
+    unsafe { copy_out(env, both!(handle, e => e.frame(now)), out) }
 }
 
 /// Reads the last frame again, after `frame` said the array was too small.
@@ -118,7 +142,7 @@ pub unsafe extern "system" fn Java_com_mazedev_island2_Native_read(
     handle: jlong,
     out: jintArray,
 ) -> jint {
-    unsafe { copy_out(env, island(handle).last_frame(), out) }
+    unsafe { copy_out(env, both!(handle, e => e.last_frame()), out) }
 }
 
 #[unsafe(no_mangle)]

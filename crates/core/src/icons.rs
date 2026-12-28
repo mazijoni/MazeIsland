@@ -20,6 +20,9 @@ icons! {
     Torch "torch" Bolt "bolt" BatteryLow "battery_low" Headphones "headphones"
     Volume "volume" Mute "mute" Vibrate "vibrate" Dnd "dnd" Sun "sun" Rotate "rotate"
     Apps "apps" Settings "settings" Leaf "leaf" Add "add" Check "check" Trash "trash" Full "full" Left "left" Right "right" Globe "globe" Send "send" Download "download"
+    Partly "partly" Cloud "cloud" Rain "rain" Snow "snow" Thunder "thunder" Fog "fog" Moon "moon"
+    Wifi "wifi" Signal "signal" Memory "memory" Alarm "alarm" Lock "lock" Power "power" Screenshot "screenshot"
+    Plane "plane" Down "down" Up "up"
 }
 
 /// Verbs in the encoded path. Coordinates follow as f32 bits, scaled to a 1x1 box.

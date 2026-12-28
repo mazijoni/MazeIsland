@@ -19,6 +19,8 @@ pub mod ev {
     pub const PAD: i32 = 14; // index count | the open page's text
     pub const SITE: i32 = 15; // index count image | title host
     pub const EDIT_DONE: i32 = 16; // the keyboard's own "done" key
+    pub const LYRICS: i32 = 17; // key | the song's words with times, as an .lrc file
+    pub const INFO: i32 = 18; // which numbers... | label, see `info`
 }
 
 /// Indices for `ev::STATE`.
@@ -38,7 +40,17 @@ pub mod state {
     pub const SAVER: usize = 12; // Battery Saver, Extreme included
     pub const TIME_LEFT: usize = 13; // minutes, 0 when unknown
     pub const KEYBOARD: usize = 14; // 0 not known, 1 up, 2 put away
-    pub const COUNT: usize = 15;
+    pub const BLUR: usize = 15; // whether Android blurs behind windows right now
+    pub const COUNT: usize = 16;
+}
+
+/// What `ev::INFO` is about. Without further numbers it's gone.
+pub mod info {
+    pub const WEATHER: i32 = 0; // sky temperature high low | place
+    pub const NETWORK: i32 = 1; // down up (bytes a second) wifi | name
+    pub const MEMORY: i32 = 2; // used total (GB)
+    pub const ALARM: i32 = 3; // set | time day
+    pub const POWER: i32 = 4; // watts temperature minutes_to_full
 }
 
 /// Actions going out.
@@ -71,6 +83,10 @@ pub mod act {
     pub const PAD_FULL: i32 = 26; // key 0 notes, 1 websites
     pub const SITE_OPEN: i32 = 27; // key = website
     pub const SITE_ADD: i32 = 28; // takes what's in the field
+    pub const MEDIA_LIKE: i32 = 29;
+    pub const WATCH: i32 = 30; // key 1: someone is looking at the network speed and so on, 0: not any more
+    pub const INFO_OPEN: i32 = 31; // key = info
+    pub const BAR: i32 = 32; // key = button of the side bar, see `bar.rs`
 }
 
 pub struct Media {
@@ -86,6 +102,10 @@ pub struct Media {
     pub speed: f64,
     pub duration: f64,
     pub can_seek: bool,
+    /// The player's own picture for its like button, 0 when it has none.
+    pub like: i32,
+    /// Start of each line in ms, in order.
+    pub lyrics: Vec<(f64, String)>,
     /// When `position` was right.
     pub at: f64,
     pub paused_at: f64,
@@ -104,6 +124,61 @@ impl Media {
             p.max(0.0)
         }
     }
+}
+
+impl Media {
+    /// The line being sung, when it started, and when the next one does.
+    pub fn line(&self, now: f64) -> Option<(&str, f64, f64)> {
+        let at = self.position(now);
+        let i = self.lyrics.partition_point(|l| l.0 <= at).checked_sub(1)?;
+        let next = self.lyrics.get(i + 1).map_or(f64::INFINITY, |l| l.0);
+        Some((&self.lyrics[i].1, self.lyrics[i].0, next))
+    }
+}
+
+/// Reads an .lrc file: `[01:23.45] words`, possibly with several times in front of one line.
+pub fn lyrics(text: &str) -> Vec<(f64, String)> {
+    let mut out = Vec::new();
+    for line in text.lines().take(2000) {
+        let mut rest = line.trim();
+        let mut times = Vec::new();
+        while let Some((tag, after)) = rest.strip_prefix('[').and_then(|r| r.split_once(']')) {
+            let time = tag.split_once(':').and_then(|(m, s)| {
+                Some(m.parse::<u32>().ok()? as f64 * 60_000.0 + s.parse::<f64>().ok()? * 1000.0)
+            });
+            times.extend(time.filter(|t| t.is_finite() && *t >= 0.0));
+            rest = after.trim();
+        }
+        out.extend(times.into_iter().map(|t| (t, rest.to_string())));
+    }
+    out.sort_by(|a, b| a.0.total_cmp(&b.0));
+    out
+}
+
+/// The small facts at the bottom of the stack.
+#[derive(Default)]
+pub struct Info {
+    pub weather: Option<Weather>,
+    pub network: Option<Network>,
+    pub memory: Option<(f32, f32)>,
+    pub alarm: Option<(String, String)>,
+    pub power: Option<(f32, f32, f32)>,
+}
+
+pub struct Weather {
+    /// The world weather code, 0 clear up to 99 thunder with hail. Nights are 100 higher.
+    pub sky: i32,
+    pub now: f32,
+    pub high: f32,
+    pub low: f32,
+    pub place: String,
+}
+
+pub struct Network {
+    pub down: f64,
+    pub up: f64,
+    pub wifi: bool,
+    pub name: String,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -238,6 +313,8 @@ pub enum AlertKind {
     Ringer,
     Dnd,
     Headphones,
+    Plane,
+    Full,
 }
 
 pub struct Alert {

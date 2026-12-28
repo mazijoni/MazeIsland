@@ -83,6 +83,15 @@
     <string name="next">Next</string>
     <string name="previous">Previous</string>
 
+    <string name="offline">Offline</string>
+    <string name="wifi">Wi-Fi</string>
+    <string name="mobile">Mobile</string>
+    <string name="today">Today</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="airplane">Airplane</string>
+    <string name="place">Weather for</string>
+    <string name="place_hint">A city or town. It starts with the one of your time zone.</string>
+
     <string name="fit">Line up with the camera</string>
     <string name="fit_hint">Finds the camera hole and sets the sliders for you.</string>
     <string name="fit_failed">This phone doesn\'t say where its camera is. Use the sliders.</string>

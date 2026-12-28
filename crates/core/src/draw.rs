@@ -2,30 +2,34 @@
 
 use crate::anim::{lerp, unlerp};
 use crate::icons::Icon;
-use crate::island::{Island, Page, SHEET, SOFT, Scene};
-use crate::list::{Align, List, Rect, Style};
+use crate::island::{Island, SOFT, Scene};
+use crate::list::{Align, List, Rect, Style, mix};
 use crate::model::{Activity, AlertKind, Edit, Kind, Media, Note, clock, state};
 use crate::settings::Set;
+use crate::stack::{Part, SIDE};
 use crate::touch::Hit;
 
-const BLACK: u32 = 0xFF00_0000;
-const INK: u32 = 0xFFFF_FFFF;
-const DIM: u32 = 0xA8FF_FFFF;
-const FAINT: u32 = 0x26FF_FFFF;
+pub(crate) const BLACK: u32 = 0xFF00_0000;
+pub(crate) const INK: u32 = 0xFFFF_FFFF;
+pub(crate) const DIM: u32 = 0xA8FF_FFFF;
+pub(crate) const FAINT: u32 = 0x26FF_FFFF;
 const GREEN: u32 = 0xFF4C_D97B;
 const RED: u32 = 0xFFFF_5D52;
 const ORANGE: u32 = 0xFFFF_9A2E;
 const AMBER: u32 = 0xFFFF_B454;
 const PURPLE: u32 = 0xFFC7_72FE;
 
-const PAD: f32 = 18.0;
+/// Acrylic is this color, more or less see-through.
+pub(crate) const SMOKE: u32 = 0x0012_1217;
 /// Kept clear in the middle of the pill for the camera.
 const CAMERA: f32 = 40.0;
 /// The notes tab: where the writing area starts below the tabs, and how tall it is.
 const PAD_BOX: f32 = 44.0;
 const PAD_HEIGHT: f32 = 149.0;
+/// The same while it shares the screen with other blobs.
+const PAD_SHORT: f32 = 76.0;
 
-fn style(size: f32, weight: i32, color: u32) -> Style {
+pub(crate) fn style(size: f32, weight: i32, color: u32) -> Style {
     Style {
         size,
         weight,
@@ -33,15 +37,15 @@ fn style(size: f32, weight: i32, color: u32) -> Style {
     }
 }
 
-struct Paint {
-    list: List,
-    hits: Vec<(Rect, Hit)>,
+pub(crate) struct Paint {
+    pub list: List,
+    pub hits: Vec<(Rect, Hit)>,
     /// Off while drawing the scene that's fading out.
-    live: bool,
+    pub live: bool,
 }
 
 impl Paint {
-    fn hit(&mut self, r: Rect, hit: Hit) {
+    pub fn hit(&mut self, r: Rect, hit: Hit) {
         if self.live {
             self.hits.push((r, hit));
         }
@@ -63,7 +67,7 @@ impl Island {
     }
 
     pub(crate) fn card_width(&self) -> f32 {
-        (self.screen - 16.0).min(400.0)
+        (self.screen - 16.0).min(420.0)
     }
 
     /// Final width, height and corner radius of a scene.
@@ -76,20 +80,16 @@ impl Island {
                 pill / 2.0,
             )
         };
-        let top = pill + 10.0;
-        let dots = if self.pages().len() > 1 { 12.0 } else { 0.0 };
-        let inner = match scene {
+        match scene {
             // The warning is drawn around the camera, so the island itself only covers the hole.
-            Scene::Battery | Scene::Idle if scene == Scene::Battery || self.pinhole() => {
-                let hole = self.settings.get(Set::hole);
-                return (hole, hole, hole / 2.0);
-            }
-            Scene::Idle | Scene::Battery => return (width, pill, pill / 2.0),
-            Scene::Media(_) => return sides(pill + 8.0),
-            Scene::Torch => return sides(52.0),
+            Scene::Battery | Scene::Hidden => self.hole_size(),
+            Scene::Idle if self.pinhole() => self.hole_size(),
+            Scene::Idle => (width, pill, pill / 2.0),
+            Scene::Media(_) => sides(pill + 8.0),
+            Scene::Torch => sides(52.0),
             Scene::Alert => {
                 let label = self.alert.as_ref().map_or(0, |a| a.label.chars().count()) as f32;
-                return sides((label * 7.4 + pill + 6.0).clamp(84.0, 150.0));
+                sides((label * 7.4 + pill + 6.0).clamp(84.0, 150.0))
             }
             Scene::Activity(k) => {
                 let text = self
@@ -97,39 +97,115 @@ impl Island {
                     .iter()
                     .find(|a| a.key == k)
                     .map_or(0, |a| a.short(self.now).chars().count());
-                return sides((text as f32 * 8.2 + 18.0).clamp(pill + 8.0, 96.0));
+                sides((text as f32 * 8.2 + 18.0).clamp(pill + 8.0, 96.0))
             }
-            Scene::Open(Page::Media(_)) => 172.0 + dots,
-            Scene::Open(Page::Controls) => {
-                let rows = self.apps.len().div_ceil(5) as f32;
-                104.0 + if rows > 0.0 { 6.0 + rows * 56.0 } else { 0.0 } + 14.0 + dots
+        }
+    }
+
+    fn hole_size(&self) -> (f32, f32, f32) {
+        let hole = self.settings.get(Set::hole);
+        (hole, hole, hole / 2.0)
+    }
+
+    pub(crate) fn blob_height(&self, part: Part) -> f32 {
+        match part {
+            Part::Media(k) => {
+                let m = self.media.iter().find(|m| m.key == k);
+                let bar = m.is_some_and(|m| m.duration > 0.0);
+                let words = m.is_some_and(|m| self.has_words(m));
+                130.0 + if bar { 38.0 } else { 0.0 } + if words { 26.0 } else { 0.0 }
             }
-            Scene::Open(Page::Notes) => 248.0 + dots,
-            Scene::Open(Page::Activity(k)) => {
+            Part::Activity(k) => {
                 let a = self.activities.iter().find(|a| a.key == k);
                 let bar = a.is_some_and(|a| a.fraction(self.now).is_some());
                 let buttons = a.is_some_and(|a| !a.actions.is_empty());
-                48.0 + if bar { 24.0 } else { 0.0 } + if buttons { 54.0 } else { 0.0 } + 16.0 + dots
+                74.0 + if bar { 22.0 } else { 0.0 } + if buttons { 52.0 } else { 0.0 }
             }
-            Scene::Note(k) => {
+            Part::Note(k) => {
                 let n = self.notes.iter().find(|n| n.key == k);
                 let body = n
                     .map_or(0.0, |n| 22.0 + self.note_lines(n) as f32 * 19.0)
                     .max(40.0);
                 let row = self.replying || n.is_some_and(|n| n.can_reply || !n.actions.is_empty());
-                body + if row { 54.0 } else { 0.0 } + 16.0
+                body + if row { 54.0 } else { 0.0 } + 28.0
             }
+            Part::Torch => 64.0,
+            Part::Controls => 128.0,
+            Part::Shortcuts => 12.0 + 54.0 * self.apps.len().div_ceil(5) as f32,
+            Part::Weather | Part::Alarm | Part::Power | Part::Network | Part::Memory => 62.0,
+            Part::Notes => {
+                let pages = self.pad.edit.is_none() || self.pad.count > 1;
+                14.0 + PAD_BOX + self.pad_height() + if pages { 42.0 } else { 14.0 }
+            }
+        }
+    }
+
+    fn has_words(&self, m: &Media) -> bool {
+        self.settings.on(Set::lyrics) && !m.lyrics.is_empty()
+    }
+
+    fn pad_height(&self) -> f32 {
+        let alone = self.only == Some(Part::Notes) || self.pad.edit.is_some();
+        if alone || self.pad.on_sites {
+            PAD_HEIGHT
+        } else {
+            PAD_SHORT
+        }
+    }
+
+    fn acrylic(&self) -> bool {
+        self.settings.get(Set::style) == 0.0
+    }
+
+    /// The tint, darker when there's no blur to keep what's behind it from getting in the way of the text.
+    pub(crate) fn tint(&self) -> u32 {
+        let mut a = self.settings.get(Set::darkness) / 100.0;
+        if !self.is(state::BLUR) || self.settings.get(Set::blur) == 0.0 {
+            a = a.max(0.8);
+        }
+        ((a * 255.0) as u32) << 24 | SMOKE
+    }
+
+    /// One sheet of acrylic: `now` is where it's drawn, `seen` where that ends up on the screen.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_plate(
+        &self,
+        p: &mut Paint,
+        id: i32,
+        now: Rect,
+        seen: Rect,
+        rest: Rect,
+        radius: f32,
+        backdrop: i32,
+    ) {
+        if !self.acrylic() {
+            p.list.rect(now, radius, BLACK);
+        } else if self.is(state::BLUR) {
+            let strength = p.list.alpha * self.settings.get(Set::blur) / 100.0;
+            p.list.blur(id, seen, rest, radius, strength);
+        }
+        if backdrop != 0 {
+            let alpha = p.list.alpha;
+            p.list.alpha *= if self.acrylic() { 0.62 } else { 1.0 };
+            p.list.image(backdrop, now, radius);
+            p.list.alpha = alpha;
+        }
+        let tint = if backdrop != 0 {
+            // The picture is dark enough to need less.
+            (self.tint() >> 24) * 3 / 4 << 24 | SMOKE
+        } else {
+            self.tint()
         };
-        (
-            self.card_width(),
-            top + inner,
-            self.settings.get(Set::roundness),
-        )
+        if self.acrylic() {
+            p.list.plate(now, radius, tint);
+        } else if backdrop != 0 {
+            p.list.rect(now, radius, 0x7000_0000);
+        }
     }
 
     /// Close enough without asking Android to measure: the text is cut to this many lines anyway.
     fn note_lines(&self, n: &Note) -> i32 {
-        let per_line = ((self.card_width() - 2.0 * PAD - 52.0) / 7.0).max(8.0) as usize;
+        let per_line = ((self.card_width() - 2.0 * SIDE - 52.0) / 7.0).max(8.0) as usize;
         let lines: usize = n
             .text
             .lines()
@@ -145,6 +221,25 @@ impl Island {
             live: false,
         };
         let shown = (self.shown.value / 100.0).clamp(0.0, 1.0);
+        p.list.alpha = shown;
+        self.draw_dark(&mut p, shown);
+        let hero = self.hero();
+        for i in 0..self.blobs.len() {
+            self.draw_blob(&mut p, i, hero.is_some());
+        }
+        if shown > 0.0 {
+            self.draw_pill(&mut p, shown, hero.is_some());
+        }
+        if let Some((m, r, radius)) = hero {
+            // The cover travels between the pill and its blob instead of fading.
+            p.list.alpha = 1.0;
+            self.draw_cover(&mut p, m, r, radius);
+        }
+        (self.list, self.hits) = (p.list, p.hits);
+        self.reply_box = self.field();
+    }
+
+    fn draw_pill(&self, p: &mut Paint, shown: f32, hero: bool) {
         let (x, y, w, h) = (
             self.x.value,
             self.y.value,
@@ -154,171 +249,145 @@ impl Island {
         let body = Rect::new(x - w / 2.0, y, w, h);
         let radius = self.radius.value.clamp(0.0, h / 2.0);
         p.list.alpha = shown;
-        self.draw_dark(&mut p, shown);
-        p.list.alpha = shown;
         p.list.save();
-        p.list.transform(
-            0.0,
-            0.0,
-            (1.0 - self.press.value * 0.005) * lerp(0.7, 1.0, shown),
-            x,
-            y,
-        );
-
-        self.draw_bubble(&mut p, body);
-        p.list.rect(body, radius, BLACK);
+        let scale = (1.0 - self.press.value * 0.005) * lerp(0.7, 1.0, shown);
+        p.list.transform(0.0, 0.0, scale, x, y);
+        self.draw_bubble(p, body);
+        let glass = self.acrylic() && self.settings.on(Set::glass_pill);
+        let ink = if glass {
+            self.ink.value.clamp(0.0, 100.0) / 100.0
+        } else {
+            1.0
+        };
+        if ink < 1.0 {
+            p.list.alpha = shown * (1.0 - ink);
+            let (tw, th) = (self.w.target, self.h.target);
+            let rest = Rect::new(self.x.target - tw / 2.0, self.y.target, tw, th);
+            self.draw_plate(p, 0, body, body, rest, radius, 0);
+        }
+        if ink > 0.0 {
+            p.list.alpha = shown * ink;
+            p.list.rect(body, radius, BLACK);
+        }
         p.list.save();
         p.list.clip(body, radius);
-
         // The outgoing scene is gone before the new one is half in, so text never overlaps.
         let leaving = (1.0 - self.fade / 0.4).max(0.0);
         let entering = unlerp(0.35, 1.0, self.fade);
-        let hero = self.hero();
-        let settled = self.pager.value.abs() < 3.0;
-        let mut scenes = Vec::with_capacity(3);
-        if let Some(page) = self.beside() {
-            let dx = self.pager.value - self.pager.value.signum() * self.card_width();
-            scenes.push((Scene::Open(page), 1.0, false, dx));
-        }
-        scenes.push((self.previous, leaving, false, 0.0));
-        let dx = if matches!(self.scene, Scene::Open(_)) {
-            self.pager.value
-        } else {
-            self.nudge.value
-        };
-        scenes.push((self.scene, entering, settled, dx));
-        for (scene, alpha, live, dx) in scenes {
+        for (scene, alpha, dx) in [
+            (self.previous, leaving, 0.0),
+            (self.scene, entering, self.nudge.value),
+        ] {
             if alpha <= 0.0 {
                 continue;
             }
-            p.live = live;
             p.list.alpha = shown * alpha;
             let (sw, sh, _) = self.size(scene);
-            let area = Rect::new(x - sw / 2.0, y, sw, sh);
-            // Cards grow with their contents, so nothing is cut off at the sides on the way.
-            let scale = if scene.is_card() {
-                (w / sw).clamp(0.4, 1.04)
-            } else {
-                1.0
-            };
-            if let (Scene::Open(Page::Media(k)), true) = (scene, self.settings.on(Set::backdrop))
-                && let Some(m) = self.media.iter().find(|m| m.key == k && m.backdrop != 0)
-            {
-                let place = Rect {
-                    l: body.l + dx,
-                    r: body.r + dx,
-                    ..body
-                };
-                let round = if dx == 0.0 { radius } else { 0.0 };
-                p.list.image(m.backdrop, place, round);
-                p.list.rect(place, round, 0x7000_0000);
-                // The picture melts into the camera instead of ending at it with a hard edge.
-                let (cx, cy) = self.camera();
-                let edge = self.settings.get(Set::hole) / 2.0 + 2.0;
-                // Layers from huge and faint to small and strong. Together they have no visible beginning, and only
-                // the last one is solid, just past the edge of the hole.
-                let full = p.list.alpha * (1.0 - dx.abs() / self.card_width()).clamp(0.0, 1.0);
-                for (rx, ry, strength) in [
-                    (330.0, 230.0, 0.55),
-                    (210.0, 140.0, 0.55),
-                    (125.0, 86.0, 0.6),
-                ] {
-                    p.list.alpha = full * strength;
-                    p.list.glow(cx, cy, rx, ry, 0.0);
-                }
-                p.list.alpha = full;
-                p.list.glow(cx, cy, edge * 4.6, edge * 4.0, 0.22);
-                p.list.alpha = shown * alpha;
-            }
             p.list.save();
-            p.list.transform(dx, 0.0, scale, x, y);
-            self.draw_scene(&mut p, scene, area, hero.is_some());
+            p.list.transform(dx, 0.0, 1.0, x, y);
+            self.draw_scene(p, scene, Rect::new(x - sw / 2.0, y, sw, sh), hero);
             p.list.restore();
-        }
-        if let Scene::Open(page) = self.scene {
-            // The clock, battery and dots stay put while the pages slide under them.
-            let (sw, _, _) = self.size(self.scene);
-            p.live = settled;
-            p.list.alpha = shown * entering;
-            p.list.save();
-            p.list.transform(0.0, 0.0, (w / sw).clamp(0.4, 1.04), x, y);
-            let area = Rect::new(x - sw / 2.0, y, sw, h.max(self.pill()));
-            self.draw_strip(&mut p, area, y + self.pill() / 2.0);
-            self.draw_dots(&mut p, page, area);
-            p.list.restore();
-        }
-        if let Some((m, from, to)) = hero {
-            // The cover travels between the pill and the card instead of fading.
-            let t = unlerp(self.pill(), self.size(Scene::Open(Page::Media(m.key))).1, h);
-            let mix = |a: f32, b: f32| lerp(a, b, t);
-            let r = Rect {
-                l: mix(from.l, to.l),
-                t: mix(from.t, to.t),
-                r: mix(from.r, to.r),
-                b: mix(from.b, to.b),
-            };
-            p.list.alpha = shown;
-            self.draw_cover(&mut p, m, r, mix(from.w() / 2.0, 12.0));
         }
         p.list.restore();
         p.list.restore();
-        (self.list, self.hits) = (p.list, p.hits);
-        if let (Some(edit), Scene::Open(Page::Notes), true) = (
-            self.pad.edit,
-            self.scene,
-            self.fade >= 1.0 && self.pager.value == 0.0,
-        ) {
-            let (sw, _, _) = self.size(self.scene);
-            let l = x - sw / 2.0 + PAD;
-            let top = y + self.pill() + 10.0 + PAD_BOX;
-            self.reply_box = Some(match edit {
-                Edit::Page => Rect::new(
-                    l + 14.0,
-                    top + 12.0,
-                    sw - 2.0 * PAD - 28.0,
-                    PAD_HEIGHT - 24.0,
-                ),
-                Edit::Site => Rect::new(l + 14.0, top + 6.0, sw - 2.0 * PAD - 28.0, 44.0),
-            });
-        }
-        if self.replying
-            && self.fade >= 1.0
-            && let Scene::Note(_) = self.scene
-        {
-            let (sw, sh, _) = self.size(self.scene);
-            let l = x - sw / 2.0 + PAD;
-            self.reply_box = Some(Rect::new(
-                l + 14.0,
-                y + sh - 60.0,
-                sw - 2.0 * PAD - 66.0,
-                44.0,
-            ));
-        }
     }
 
-    /// The song's cover, when it's moving between pill and card.
-    fn hero(&self) -> Option<(&Media, Rect, Rect)> {
-        let key = match (self.previous, self.scene) {
-            (Scene::Media(a), Scene::Open(Page::Media(b)))
-            | (Scene::Open(Page::Media(a)), Scene::Media(b))
-                if a == b =>
-            {
-                a
-            }
+    fn draw_blob(&self, p: &mut Paint, i: usize, hero: bool) {
+        let b = &self.blobs[i];
+        let place = b.place();
+        // Scrolled up behind the status bar, or pushed aside: it fades on the way.
+        let over = unlerp(place.h() * -0.6, 0.0, place.t - self.stack_top() + 12.0);
+        let aside = 1.0 - (b.dx.value.abs() / self.card_width()).min(1.0) * 0.8;
+        let t = (b.t.value / 100.0).clamp(0.0, 1.0) * over * aside;
+        if t <= 0.0 || place.t > self.screen_height {
+            return;
+        }
+        let radius = self
+            .settings
+            .get(Set::roundness)
+            .min(place.h().max(0.0) / 2.0);
+        p.list.alpha = t;
+        p.list.save();
+        p.list
+            .transform(b.dx.value, 0.0, b.scale(), place.cx(), place.t);
+        let backdrop = match b.part {
+            Part::Media(k) if self.settings.on(Set::backdrop) => self
+                .media
+                .iter()
+                .find(|m| m.key == k)
+                .map_or(0, |m| m.backdrop),
+            _ => 0,
+        };
+        self.draw_plate(p, b.id, place, b.seen(), b.rest(), radius, backdrop);
+        let growing = b.h.moving();
+        if growing {
+            p.list.save();
+            p.list.clip(place, radius);
+        }
+        p.live = !b.leaving && t > 0.6;
+        // Contents keep to where the blob will end up, so nothing is squeezed on the way.
+        let a = Rect {
+            l: place.l + SIDE,
+            t: place.t + 14.0,
+            r: place.r - SIDE,
+            b: place.t + b.h.target - 14.0,
+        };
+        match b.part {
+            Part::Media(k) => self.draw_player(p, k, a, hero),
+            Part::Activity(k) => self.draw_activity(p, k, a),
+            Part::Note(k) => self.draw_note(p, k, a),
+            Part::Torch => self.draw_torch(p, a),
+            Part::Controls => self.draw_controls(p, a),
+            Part::Shortcuts => self.draw_shortcuts(p, a),
+            Part::Notes => self.draw_pad(p, a),
+            small => self.draw_small(p, small, a),
+        }
+        p.live = false;
+        if growing {
+            p.list.restore();
+        }
+        p.list.restore();
+    }
+
+    /// Where Android's own text field goes, once everything is in place.
+    fn field(&self) -> Option<Rect> {
+        let part = match (self.replying, self.pad.edit) {
+            (true, _) => Part::Note(self.note?),
+            (_, Some(_)) => Part::Notes,
             _ => return None,
         };
-        if self.fade >= 1.0 && !self.h.moving() {
+        let b = self.blobs.iter().find(|b| b.part == part)?;
+        if b.t.value < 99.0 || b.leaving {
+            return None;
+        }
+        let r = b.rest();
+        let (l, w) = (r.l + SIDE + 14.0, r.w() - 2.0 * SIDE - 28.0);
+        let top = r.t + 14.0 + PAD_BOX;
+        Some(match self.pad.edit {
+            Some(Edit::Page) => Rect::new(l, top + 12.0, w, PAD_HEIGHT - 24.0),
+            Some(Edit::Site) => Rect::new(l, top + 6.0, w, 44.0),
+            None => Rect::new(l, r.b - 58.0, w - 34.0, 44.0),
+        })
+    }
+
+    /// The song's cover on its way between the pill and its blob.
+    fn hero(&self) -> Option<(&Media, Rect, f32)> {
+        let (key, b) = self.blobs.iter().find_map(|b| match b.part {
+            Part::Media(k) if b.t.value < 100.0 => Some((k, b)),
+            _ => None,
+        })?;
+        let from_pill = self.scene == Scene::Media(key)
+            || self.previous == Scene::Media(key) && self.fade < 1.0;
+        if !from_pill || self.shown.value <= 0.0 && self.scene != Scene::Hidden {
             return None;
         }
         let m = self.media.iter().find(|m| m.key == key)?;
-        let small = self.size(Scene::Media(key));
-        let big = self.size(Scene::Open(Page::Media(key)));
-        let (x, y) = (self.x.value, self.y.value);
-        Some((
-            m,
-            self.small_cover(x - small.0 / 2.0, y),
-            Rect::new(x - big.0 / 2.0 + PAD, y + self.pill() + 10.0, 56.0, 56.0),
-        ))
+        let (w, _, _) = self.size(Scene::Media(key));
+        let y = self.settings.get(Set::offset_y);
+        let small = self.small_cover(self.x.value - w / 2.0, y);
+        let big = Rect::new(b.l.value + SIDE, b.y.value + 14.0, 56.0, 56.0);
+        let t = (b.t.value / 100.0).clamp(0.0, 1.0);
+        Some((m, mix(small, big, t), lerp(small.w() / 2.0, 12.0, t)))
     }
 
     fn small_cover(&self, left: f32, top: f32) -> Rect {
@@ -354,8 +423,14 @@ impl Island {
         let cx = lerp(body.r - size / 2.0, body.r + 6.0 + size / 2.0, t);
         let r = Rect::around(cx, body.t + size / 2.0, size * lerp(0.6, 1.0, t.min(1.0)));
         p.live = true;
-        p.list.rect(r, r.w() / 2.0, BLACK);
         let before = p.list.alpha;
+        if self.acrylic() && self.settings.on(Set::glass_pill) {
+            let x = self.x.target + self.w.target / 2.0 + 6.0;
+            let rest = Rect::new(x, self.y.target, size, size);
+            self.draw_plate(p, 1, r, r, rest, r.w() / 2.0, 0);
+        } else {
+            p.list.rect(r, r.w() / 2.0, BLACK);
+        }
         p.list.alpha *= t.min(1.0);
         match scene {
             Scene::Media(k) => {
@@ -385,7 +460,7 @@ impl Island {
         let pill = self.pill();
         let mid = a.t + pill / 2.0;
         match scene {
-            Scene::Idle | Scene::Battery => {}
+            Scene::Idle | Scene::Battery | Scene::Hidden => {}
             Scene::Media(k) => {
                 let Some(m) = self.media.iter().find(|m| m.key == k) else {
                     return;
@@ -432,28 +507,9 @@ impl Island {
                 );
             }
             Scene::Alert => self.draw_alert(p, a, mid),
-            Scene::Note(k) => {
-                self.draw_strip(p, a, mid);
-                self.draw_note(p, k, a);
-            }
-            Scene::Open(page) => {
-                let inner = Rect {
-                    l: a.l + PAD,
-                    t: a.t + pill + 10.0,
-                    r: a.r - PAD,
-                    b: a.b,
-                };
-                match page {
-                    Page::Media(k) => self.draw_player(p, k, inner, hero),
-                    Page::Activity(k) => self.draw_activity(p, k, inner),
-                    Page::Controls => self.draw_controls(p, inner),
-                    Page::Notes => self.draw_pad(p, inner),
-                }
-            }
         }
     }
 
-    /// Clock and battery on either side of the camera, or together when the camera sits in a corner.
     /// Where the low battery text and button go.
     pub(crate) fn battery_area(&self) -> Rect {
         let (x, y) = self.camera();
@@ -551,57 +607,6 @@ impl Island {
         p.live = false;
     }
 
-    fn draw_strip(&self, p: &mut Paint, a: Rect, mid: f32) {
-        let offset = self.settings.get(Set::offset_x);
-        let small = |c| style(13.0, 600, c);
-        let battery = self.state[state::BATTERY];
-        let level = format!("{battery}%");
-        let color = if self.is(state::CHARGING) {
-            GREEN
-        } else if battery <= 10.0 {
-            RED
-        } else if battery <= 20.0 || self.is(state::SAVER) {
-            ORANGE
-        } else {
-            DIM
-        };
-        let y = mid + 2.0;
-        let (clock_x, clock_align, battery_x, battery_align) = if offset < -40.0 {
-            (a.r - 74.0, Align::Right, a.r - PAD, Align::Right)
-        } else if offset > 40.0 {
-            (a.l + PAD, Align::Left, a.l + 74.0, Align::Left)
-        } else {
-            (a.l + PAD, Align::Left, a.r - PAD, Align::Right)
-        };
-        p.list
-            .text(&self.clock, clock_x, y, 80.0, small(DIM), clock_align);
-        if battery > 0.0 {
-            p.list
-                .text(&level, battery_x, y, 60.0, small(color), battery_align);
-        }
-    }
-
-    fn draw_dots(&self, p: &mut Paint, page: Page, a: Rect) {
-        let pages = self.pages();
-        if pages.len() < 2 {
-            return;
-        }
-        let gap = 14.0;
-        let left = a.cx() - gap * (pages.len() - 1) as f32 / 2.0;
-        let current = pages.iter().position(|q| *q == page).unwrap_or(0) as f32;
-        let last = (pages.len() - 1) as f32;
-        for (i, q) in pages.into_iter().enumerate() {
-            let x = left + gap * i as f32;
-            p.list
-                .rect(Rect::around(x, a.b - 12.0, 5.0), 2.5, 0x55FF_FFFF);
-            p.hit(Rect::new(x - gap / 2.0, a.b - 24.0, gap, 24.0), Hit::Dot(q));
-        }
-        // The bright one travels with the swipe.
-        let at = (current - self.pager.value / self.card_width()).clamp(0.0, last);
-        p.list
-            .rect(Rect::around(left + gap * at, a.b - 12.0, 6.0), 3.0, INK);
-    }
-
     fn draw_bars(&self, p: &mut Paint, m: &Media, cx: f32, cy: f32, height: f32) {
         let color = self.accent(m.accent);
         let moving = m.playing && self.settings.on(Set::equalizer) && !self.is(state::SAVER);
@@ -644,6 +649,12 @@ impl Island {
                 if alert.value != 0 { "On" } else { "Off" }.into(),
             ),
             AlertKind::Headphones => (Icon::Headphones, INK, String::new()),
+            AlertKind::Plane => (
+                Icon::Plane,
+                AMBER,
+                if alert.value != 0 { "On" } else { "Off" }.into(),
+            ),
+            AlertKind::Full => (Icon::Bolt, GREEN, format!("{}%", alert.value)),
         };
         let max = (a.w() - CAMERA) / 2.0 - 14.0;
         p.list.text(
@@ -703,7 +714,10 @@ impl Island {
             Align::Left,
         );
         self.draw_bars(p, m, a.r - 10.0, a.t + 28.0, 20.0);
-        p.hit(Rect::new(a.l, a.t, a.w(), 58.0), Hit::OpenApp);
+        p.hit(
+            Rect::new(a.l, a.t, a.w(), 58.0),
+            Hit::OpenApp(Part::Media(key)),
+        );
 
         let bar_y = a.t + 80.0;
         if m.duration > 0.0 {
@@ -780,7 +794,29 @@ impl Island {
                 );
             }
         }
-        let y = a.t + 130.0;
+        let mut y = a.t + if m.duration > 0.0 { 123.0 } else { 85.0 };
+        if self.has_words(m) {
+            // A new line comes up from below.
+            if let Some((line, since, _)) = m.line(self.now) {
+                let t = unlerp(0.0, 260.0, (m.position(self.now) - since) as f32);
+                let before = p.list.alpha;
+                p.list.alpha *= t;
+                p.list.text(
+                    line,
+                    a.cx(),
+                    y - 10.0 + 6.0 * (1.0 - t),
+                    a.w() - 8.0,
+                    style(15.0, 600, INK),
+                    Align::Center,
+                );
+                p.list.alpha = before;
+            }
+            y += 26.0;
+        }
+        if m.like != 0 {
+            p.list.image(m.like, Rect::around(a.r - 16.0, y, 26.0), 0.0);
+            p.hit(Rect::around(a.r - 16.0, y, 46.0), Hit::Like(key));
+        }
         let x = a.cx();
         for (dx, icon, size, hit) in [
             (-76.0, Icon::Prev, 34.0, Hit::Prev(key)),
@@ -793,7 +829,7 @@ impl Island {
             (76.0, Icon::Next, 34.0, Hit::Next(key)),
         ] {
             p.list.icon(icon, x + dx, y, size, INK);
-            p.hit(Rect::around(x + dx, y, 58.0), hit);
+            p.hit(Rect::around(x + dx, y, 54.0), hit);
         }
     }
 
@@ -849,10 +885,13 @@ impl Island {
             style(14.0, 400, DIM),
             Align::Left,
         );
-        p.hit(Rect::new(a.l, a.t, a.w(), 50.0), Hit::OpenApp);
+        p.hit(
+            Rect::new(a.l, a.t, a.w(), 50.0),
+            Hit::OpenApp(Part::Activity(key)),
+        );
         let mut y = a.t + 48.0;
         if let Some(f) = act.fraction(self.now) {
-            let bar = Rect::new(a.l, y + 14.0, a.w(), 6.0);
+            let bar = Rect::new(a.l, y + 12.0, a.w(), 6.0);
             p.list.rect(bar, 3.0, FAINT);
             p.list.rect(
                 Rect {
@@ -862,7 +901,7 @@ impl Island {
                 3.0,
                 color,
             );
-            y += 24.0;
+            y += 22.0;
         }
         let buttons = act.actions.len();
         for (i, r) in row(Rect::new(a.l, y + 12.0, a.w(), 42.0), buttons).enumerate() {
@@ -883,15 +922,9 @@ impl Island {
         }
     }
 
-    fn draw_note(&self, p: &mut Paint, key: i32, area: Rect) {
+    fn draw_note(&self, p: &mut Paint, key: i32, a: Rect) {
         let Some(n) = self.notes.iter().find(|n| n.key == key) else {
             return;
-        };
-        let a = Rect {
-            l: area.l + PAD,
-            t: area.t + self.pill() + 10.0,
-            r: area.r - PAD,
-            b: area.b,
         };
         let icon = Rect::new(a.l, a.t, 40.0, 40.0);
         if n.app != 0 {
@@ -917,7 +950,7 @@ impl Island {
             self.note_lines(n),
             style(14.0, 400, 0xD0FF_FFFF),
         );
-        let bottom = Rect::new(a.l, a.b - 60.0, a.w(), 44.0);
+        let bottom = Rect::new(a.l, a.b - 44.0, a.w(), 44.0);
         if self.replying {
             p.list.rect(bottom, 22.0, FAINT);
             let send = Rect::around(bottom.r - 22.0, bottom.cy(), 36.0);
@@ -974,8 +1007,8 @@ impl Island {
             p.hit(Rect::around(a.r - 60.0, a.t + 17.0, 44.0), Hit::PadFull);
         }
 
-        let area = Rect::new(a.l, a.t + PAD_BOX, a.w(), PAD_HEIGHT);
-        let foot = area.b + 23.0;
+        let area = Rect::new(a.l, a.t + PAD_BOX, a.w(), self.pad_height());
+        let foot = area.b + 21.0;
         if pad.on_sites {
             self.draw_sites(p, area);
         } else {
@@ -992,7 +1025,7 @@ impl Island {
                     area.l + 14.0,
                     area.t + 12.0,
                     area.w() - 28.0,
-                    7,
+                    if area.h() > 100.0 { 7 } else { 3 },
                     style(15.0, 400, color),
                 );
             }
@@ -1086,14 +1119,14 @@ impl Island {
             p.hit(area, Hit::PadNew);
             return;
         }
-        let first = self.pad.sheet * SHEET;
+        let first = self.pad.sheet * self.sheet();
         for (row, (i, site)) in self
             .pad
             .sites
             .iter()
             .enumerate()
             .skip(first)
-            .take(SHEET)
+            .take(self.sheet())
             .enumerate()
         {
             let r = Rect::new(area.l, area.t + row as f32 * 51.0, area.w(), 47.0);
@@ -1175,22 +1208,173 @@ impl Island {
         ];
         let step = a.w() / 5.0;
         for (i, (icon, on, hit)) in toggles.into_iter().enumerate() {
-            let r = Rect::around(a.l + step * (i as f32 + 0.5), a.t + 81.0, 46.0);
+            let r = Rect::around(a.l + step * (i as f32 + 0.5), a.t + 77.0, 46.0);
             p.list.rect(r, 23.0, if on { INK } else { FAINT });
             p.list
                 .icon(icon, r.cx(), r.cy(), 24.0, if on { BLACK } else { INK });
             p.hit(r.grow(5.0), hit);
         }
+    }
+
+    fn draw_shortcuts(&self, p: &mut Paint, a: Rect) {
+        let step = a.w() / 5.0;
         for (i, &id) in self.apps.iter().enumerate() {
             let r = Rect::around(
                 a.l + step * ((i % 5) as f32 + 0.5),
-                a.t + 138.0 + 56.0 * (i / 5) as f32,
+                a.t + 19.0 + 54.0 * (i / 5) as f32,
                 46.0,
             );
             p.list
                 .picture(id, r, 23.0, self.settings.on(Set::gray_apps));
-            p.hit(r.grow(5.0), Hit::App(i));
+            p.hit(r.grow(4.0), Hit::App(i));
         }
+    }
+
+    fn draw_torch(&self, p: &mut Paint, a: Rect) {
+        let level = self.state[state::TORCH].clamp(0.0, 1.0);
+        let button = Rect::around(a.l + 20.0, a.cy(), 40.0);
+        p.list.rect(button, 20.0, INK);
+        p.list
+            .icon(Icon::Torch, button.cx(), button.cy(), 23.0, BLACK);
+        p.hit(button.grow(8.0), Hit::Torch);
+        let bar = Rect {
+            l: a.l + 54.0,
+            t: a.cy() - 18.0,
+            r: a.r,
+            b: a.cy() + 18.0,
+        };
+        if !self.is(state::TORCH_DIMS) {
+            p.list.text(
+                "Flashlight is on",
+                bar.l,
+                a.cy(),
+                bar.w(),
+                style(16.0, 600, INK),
+                Align::Left,
+            );
+            return;
+        }
+        p.list.save();
+        p.list.clip(bar, 18.0);
+        p.list.rect(bar, 0.0, FAINT);
+        let lit = Rect {
+            r: bar.l + bar.w() * level,
+            ..bar
+        };
+        p.list.rect(lit, 0.0, AMBER);
+        p.list.restore();
+        p.list.text(
+            &format!("{}%", (level * 100.0).round()),
+            bar.l + 16.0,
+            a.cy(),
+            80.0,
+            style(14.0, 600, if level > 0.18 { BLACK } else { INK }),
+            Align::Left,
+        );
+        p.hit(bar, Hit::TorchLevel);
+    }
+
+    /// Half as wide as the others: an icon, one big fact and one small one.
+    fn draw_small(&self, p: &mut Paint, part: Part, a: Rect) {
+        let (icon, color, big, small) = match part {
+            Part::Weather => {
+                let Some(w) = &self.info.weather else { return };
+                let (icon, color, sky) = sky(w.sky);
+                let range = format!("{}° / {}°", w.high.round(), w.low.round());
+                let place = if w.place.is_empty() {
+                    range
+                } else {
+                    format!("{}, {range}", w.place)
+                };
+                let big = format!("{}° {sky}", w.now.round());
+                (icon, color, big, place)
+            }
+            Part::Alarm => {
+                let Some((time, day)) = &self.info.alarm else {
+                    return;
+                };
+                (Icon::Alarm, AMBER, time.clone(), day.clone())
+            }
+            Part::Network => {
+                let Some(n) = &self.info.network else { return };
+                let icon = if n.wifi { Icon::Wifi } else { Icon::Signal };
+                let small = format!("↑ {}  {}", speed(n.up), n.name);
+                (icon, 0xFF6F_B1FF, format!("↓ {}", speed(n.down)), small)
+            }
+            Part::Memory => {
+                let Some((used, total)) = self.info.memory else {
+                    return;
+                };
+                let part = if total > 0.0 { used / total } else { 0.0 };
+                let r = Rect::around(a.l + 17.0, a.cy(), 32.0);
+                p.list.arc(r, 0.0, 360.0, 3.0, FAINT);
+                p.list
+                    .arc(r, -90.0, (360.0 * part).clamp(1.0, 360.0), 3.0, PURPLE);
+                (
+                    Icon::Memory,
+                    PURPLE,
+                    format!("{}% memory", (part * 100.0).round()),
+                    format!("{used:.1} of {total:.1} GB"),
+                )
+            }
+            Part::Power => {
+                let Some((watts, warm, minutes)) = self.info.power else {
+                    return;
+                };
+                let small = if minutes > 0.0 {
+                    format!("{warm:.0}°, full in {}", duration(minutes as i32))
+                } else {
+                    format!("{warm:.0}°")
+                };
+                (Icon::Bolt, GREEN, format!("{watts:.1} W"), small)
+            }
+            _ => return,
+        };
+        let size = if part == Part::Memory { 18.0 } else { 27.0 };
+        p.list.icon(icon, a.l + 17.0, a.cy(), size, color);
+        let x = a.l + 43.0;
+        p.list.text(
+            &big,
+            x,
+            a.cy() - 9.0,
+            a.r - x,
+            style(16.0, 600, INK),
+            Align::Left,
+        );
+        p.list.text(
+            &small,
+            x,
+            a.cy() + 11.0,
+            a.r - x,
+            style(12.5, 400, DIM),
+            Align::Left,
+        );
+        p.hit(a.grow(12.0), Hit::Info(part));
+    }
+}
+
+fn sky(code: i32) -> (Icon, u32, &'static str) {
+    let night = code >= 100;
+    match code % 100 {
+        0 | 1 if night => (Icon::Moon, 0xFFC9_D4FF, "Clear"),
+        0 | 1 => (Icon::Sun, AMBER, "Sunny"),
+        2 => (Icon::Partly, 0xFFFF_D27A, "Some clouds"),
+        3 => (Icon::Cloud, 0xFFC4_CEDA, "Cloudy"),
+        45 | 48 => (Icon::Fog, 0xFFC4_CEDA, "Fog"),
+        71..=77 | 85 | 86 => (Icon::Snow, INK, "Snow"),
+        95..=99 => (Icon::Thunder, AMBER, "Thunder"),
+        _ => (Icon::Rain, 0xFF6F_B1FF, "Rain"),
+    }
+}
+
+/// Bytes a second, the way people read them.
+fn speed(bytes: f64) -> String {
+    if bytes < 1000.0 {
+        "0 KB/s".into()
+    } else if bytes < 999_500.0 {
+        format!("{:.0} KB/s", bytes / 1000.0)
+    } else {
+        format!("{:.1} MB/s", bytes / 1e6)
     }
 }
 

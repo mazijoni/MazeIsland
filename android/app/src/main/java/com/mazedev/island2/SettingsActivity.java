@@ -9,10 +9,12 @@ import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -95,6 +97,7 @@ public final class SettingsActivity extends Activity {
                     }));
                 }
             }
+            if (s.key.equals("network")) list.addView(placeRow());
             switch (s.type) {
                 case "toggle": toggle(s); break;
                 case "slider": slider(s); break;
@@ -112,6 +115,26 @@ public final class SettingsActivity extends Activity {
         }));
         View end = new View(this);
         list.addView(end, new LinearLayout.LayoutParams(1, dp(48)));
+    }
+
+    private View placeRow() {
+        TextView place = text(Facts.place(this), 15, ACCENT);
+        return row(getString(R.string.place), getString(R.string.place_hint), place, v -> {
+            EditText field = new EditText(this);
+            field.setText(Facts.place(this));
+            field.setSingleLine(true);
+            field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+            field.selectAll();
+            LinearLayout box = new LinearLayout(this);
+            box.setPadding(dp(20), dp(8), dp(20), 0);
+            box.addView(field, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            new AlertDialog.Builder(this).setTitle(R.string.place).setView(box)
+                    .setPositiveButton(android.R.string.ok, (d, which) -> {
+                        Facts.setPlace(this, field.getText().toString());
+                        place.setText(Facts.place(this));
+                    })
+                    .setNegativeButton(android.R.string.cancel, null).show();
+        });
     }
 
     private void demo(LinearLayout row, int label, Runnable run) {

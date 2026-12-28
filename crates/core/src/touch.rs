@@ -1,10 +1,11 @@
 //! Gestures: taps, double taps, long presses, swipes and sliders.
 
 use crate::anim::unlerp;
-use crate::island::{Island, Page, Scene};
+use crate::island::{Island, Scene};
 use crate::list::Rect;
-use crate::model::{Edit, act, state};
+use crate::model::{Edit, act, info, state};
 use crate::settings::Set;
+use crate::stack::Part;
 
 /// What sits under a finger. Drawing records these with their areas.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -14,7 +15,9 @@ pub enum Hit {
     Next(i32),
     Prev(i32),
     Seek(i32),
-    OpenApp,
+    OpenApp(Part),
+    Like(i32),
+    Info(Part),
     ActivityButton(i32, usize),
     NoteButton(i32, usize),
     Reply,
@@ -38,7 +41,6 @@ pub enum Hit {
     PadDone,
     SiteRow(usize),
     App(usize),
-    Dot(Page),
 }
 
 const SLOP: f32 = 9.0;
@@ -55,9 +57,11 @@ pub struct Touch {
     long_done: bool,
     /// Decided once, when the finger starts moving, so a slanted swipe doesn't flicker between two directions.
     sideways: bool,
-    /// Where the pages were when the finger came down.
-    pager: f32,
-    /// Speed to the side, per second.
+    /// The blob under the finger, None for the small island.
+    blob: Option<Part>,
+    /// Where the stack was when the finger started scrolling it.
+    pub scroll: Option<f32>,
+    /// Speed up or down, per second.
     speed: f32,
     moved_at: f64,
     hit: Option<(Rect, Hit)>,
@@ -107,11 +111,17 @@ impl Island {
                     since: self.now,
                     hit,
                     tap,
-                    pager: self.pager.value,
+                    blob: self.blob_at(x, y),
                     moved_at: self.now,
                     ..Touch::default()
                 };
-                self.press.target = if self.scene.is_card() { 0.0 } else { 10.0 };
+                // Older Androids give the open island every touch, also the ones beside the blobs.
+                let beside = self.open && self.touch.blob.is_none() && !self.typing();
+                self.press.target = if self.touch.blob.is_some() { 0.0 } else { 10.0 };
+                if beside && self.scene == Scene::Hidden {
+                    self.touch.long_done = true;
+                    self.close();
+                }
             }
             MOVE if self.touch.down => self.moved(x, y),
             UP if self.touch.down => {
@@ -124,7 +134,7 @@ impl Island {
                 // not report any movement first, only where the finger was in the end.
                 self.touch.at = (x, y);
                 let (dx, dy) = self.touch.travelled();
-                if dy > SLOP && dy > dx.abs() {
+                if dy > SLOP && dy > dx.abs() && self.touch.blob.is_none() {
                     self.pull_open();
                 }
                 self.let_go();
@@ -133,6 +143,8 @@ impl Island {
             OUTSIDE if self.scene == Scene::Battery => {}
             // The keyboard counts as outside too, so while typing this only closes once the keyboard is put away.
             OUTSIDE if self.typing() && self.state[state::KEYBOARD] != 2.0 => {}
+            // Touching a blob counts as outside the window of the one next to it.
+            OUTSIDE if self.blob_at(x, y).is_some() => {}
             OUTSIDE => self.close(),
             _ => {}
         }
@@ -140,51 +152,25 @@ impl Island {
     }
 
     fn pull_open(&mut self) {
-        if self.scene.is_card() || self.touch.drag.is_some() || self.touch.long_done {
+        if self.open || self.touch.drag.is_some() || self.touch.long_done {
             return;
         }
-        self.open_best();
+        self.show(None);
         self.haptic(false);
         // The rest of this gesture belongs to nothing.
         self.touch.long_done = true;
     }
 
-    /// The pages follow the finger. Past the first and last one they pull back.
-    fn drag_pages(&mut self, to: f32) {
-        self.pager.snap(to);
-        if to != 0.0 && self.beside().is_none() {
-            let width = self.card_width();
-            self.pager
-                .snap(to.signum() * width * 0.4 * (1.0 - 1.0 / (to.abs() / width + 1.0)));
-        }
-    }
-
-    /// Settles on the page the swipe was heading for.
-    fn drop_pages(&mut self) {
-        // A finger that stopped before letting go isn't flicking.
+    /// Lets the stack roll on a bit.
+    fn drop_scroll(&mut self) {
         let speed = if self.now - self.touch.moved_at > 80.0 {
             0.0
         } else {
-            self.touch.speed.clamp(-4000.0, 4000.0)
+            self.touch.speed.clamp(-5000.0, 5000.0)
         };
-        let (at, width) = (self.pager.value, self.card_width());
-        let heading = at + speed * 0.15;
-        let next = self
-            .beside()
-            .filter(|_| heading.abs() > width * 0.35 && heading * at > 0.0);
-        let mut from = at;
-        if let Some(next) = next {
-            from -= at.signum() * width;
-            self.open_page(next);
-            self.turned = true;
-            self.haptic(false);
-        } else if self.beside().is_none() {
-            // Pulled past the end.
-            self.pager.target = 0.0;
-            return;
-        }
-        self.pager.release(from, speed);
-        self.pager.target = 0.0;
+        let at = self.scroll.value;
+        self.scroll.release(at, -speed);
+        self.scroll.target = (at - speed * 0.18).clamp(0.0, self.scroll_room());
     }
 
     fn let_go(&mut self) {
@@ -194,7 +180,9 @@ impl Island {
         };
         self.press.target = 0.0;
         self.nudge.target = 0.0;
-        self.pager.target = 0.0;
+        for b in &mut self.blobs {
+            b.dx.target = 0.0;
+        }
     }
 
     pub(crate) fn act(&mut self, code: i32, key: i32, value: f32) {
@@ -210,7 +198,7 @@ impl Island {
     fn moved(&mut self, x: f32, y: f32) {
         let passed = (self.now - self.touch.moved_at) as f32 / 1000.0;
         if passed > 0.0 {
-            let speed = (x - self.touch.at.0) / passed;
+            let speed = (y - self.touch.at.1) / passed;
             self.touch.speed = if passed > 0.08 {
                 speed
             } else {
@@ -227,15 +215,18 @@ impl Island {
             self.touch.moved = true;
             self.touch.sideways = dx.abs() > dy.abs();
             self.press.target = 0.0;
-            // Start from here, or the page would jump by the distance it took to notice the swipe.
+            // Start from here, or things would jump by the distance it took to notice the swipe.
             if self.touch.sideways {
                 self.start_drag();
                 if self.touch.drag.is_none() {
                     self.touch.start.0 = x - dx.signum();
                 }
+            } else if self.touch.blob.is_some() && !self.typing() && self.scroll_room() > 0.0 {
+                self.touch.start.1 = y;
+                self.touch.scroll = Some(self.scroll.value);
             }
         }
-        let dx = x - self.touch.start.0;
+        let (dx, dy) = (x - self.touch.start.0, y - self.touch.start.1);
         if let Some((r, hit, from)) = self.touch.drag {
             let v = (from + dx / r.w().max(1.0)).clamp(0.0, 1.0);
             match hit {
@@ -245,14 +236,26 @@ impl Island {
                 Hit::Seek(_) => self.touch.seek = Some(unlerp(r.l, r.r, x)),
                 _ => {}
             }
-        } else if !self.touch.sideways && dy > 2.0 * SLOP {
+        } else if let Some(from) = self.touch.scroll {
+            // Past the ends it gives a little.
+            let (to, room) = (from - dy, self.scroll_room());
+            let held = to.clamp(0.0, room);
+            self.scroll.snap(held + (to - held) * 0.25);
+        } else if self.touch.blob.is_none() && !self.touch.sideways && dy > 2.0 * SLOP {
             self.pull_open();
         } else if self.touch.sideways && !self.touch.long_done {
-            if matches!(self.scene, Scene::Open(_)) && !self.typing() {
-                return self.drag_pages(self.touch.pager + dx);
+            if let Some(part) = self.touch.blob {
+                let free = matches!(part, Part::Note(_)) && !self.replying;
+                if let Some(b) = self.blob(part) {
+                    b.dx.snap(if free {
+                        dx
+                    } else {
+                        (dx * 0.25).clamp(-36.0, 36.0)
+                    });
+                }
+                return;
             }
             self.nudge.snap(match self.scene {
-                Scene::Note(_) if !self.replying => dx,
                 Scene::Media(_) if self.settings.on(Set::swipe_skip) => {
                     (dx * 0.2).clamp(-14.0, 14.0)
                 }
@@ -267,6 +270,7 @@ impl Island {
             (_, Some((r, Hit::Brightness))) => Some((r, Hit::Brightness, level(state::BRIGHTNESS))),
             (_, Some((r, Hit::Volume))) => Some((r, Hit::Volume, level(state::VOLUME))),
             (_, Some((r, Hit::Seek(k)))) => Some((r, Hit::Seek(k), 0.0)),
+            (_, Some((r, Hit::TorchLevel))) => Some((r, Hit::TorchLevel, level(state::TORCH))),
             (Scene::Torch, _) if self.is(state::TORCH_DIMS) => Some((
                 Rect::new(0.0, 0.0, 170.0, 1.0),
                 Hit::TorchLevel,
@@ -308,34 +312,50 @@ impl Island {
             return self.tapped();
         }
         let sideways = t.sideways;
+        if let Some(part) = t.blob {
+            let from = t.scroll;
+            match part {
+                Part::Note(key) if sideways && dx.abs() > 60.0 && !self.replying => {
+                    self.act(act::NOTE_DISMISS, key, 0.0);
+                    self.notes.retain(|n| n.key != key);
+                    self.note = None;
+                    self.haptic(false);
+                }
+                Part::Media(key)
+                    if sideways && dx.abs() > 40.0 && self.settings.on(Set::swipe_skip) =>
+                {
+                    self.skip(key, dx);
+                }
+                _ if sideways => {}
+                // At the end of a long stack another swipe up closes it, like it does for a short one.
+                _ if dy < -22.0 && from.is_none_or(|f| f >= self.scroll_room() - 1.0) => {
+                    self.close()
+                }
+                _ if from.is_some() => self.drop_scroll(),
+                _ => {}
+            }
+            return;
+        }
         match self.scene {
-            Scene::Open(_) if sideways && !self.typing() => self.drop_pages(),
-            Scene::Note(key) if sideways && dx.abs() > 60.0 && !self.replying => {
-                self.act(act::NOTE_DISMISS, key, 0.0);
-                self.notes.retain(|n| n.key != key);
-                self.note = None;
-                self.haptic(false);
-            }
-            Scene::Open(_) | Scene::Note(_) | Scene::Battery if !sideways && dy < -22.0 => {
-                self.close()
-            }
+            Scene::Battery if !sideways && dy < -22.0 => self.close(),
             Scene::Media(key)
                 if sideways && dx.abs() > 12.0 && self.settings.on(Set::swipe_skip) =>
             {
-                self.act(
-                    if dx < 0.0 {
-                        act::MEDIA_NEXT
-                    } else {
-                        act::MEDIA_PREV
-                    },
-                    key,
-                    0.0,
-                );
-                self.haptic(true);
+                self.skip(key, dx);
             }
             _ if !sideways && dy > SLOP => self.pull_open(),
             _ => {}
         }
+    }
+
+    fn skip(&mut self, key: i32, dx: f32) {
+        let next = if dx < 0.0 {
+            act::MEDIA_NEXT
+        } else {
+            act::MEDIA_PREV
+        };
+        self.act(next, key, 0.0);
+        self.haptic(true);
     }
 
     fn tapped(&mut self) {
@@ -343,12 +363,12 @@ impl Island {
         if let Some(hit) = hit {
             return self.press_hit(hit);
         }
-        match self.scene {
-            Scene::Note(_) if !self.replying => self.open_app(),
-            Scene::Battery => self.close(),
-            s if s.is_card() => {}
+        match (self.touch.blob, self.scene) {
+            (Some(part @ Part::Note(_)), _) if !self.replying => self.open_app(part),
+            (Some(_), _) => {}
+            (_, Scene::Battery) => self.close(),
             _ if self.settings.get(Set::double_tap) == 0.0 => {
-                self.open_best();
+                self.show(None);
                 self.haptic(false);
             }
             _ => match self.touch.tap.take() {
@@ -363,8 +383,8 @@ impl Island {
         match self.settings.get(Set::double_tap) as i32 {
             1 => self.toggle_torch(),
             6 => {
-                if self.pages().contains(&Page::Notes) {
-                    self.open_page(Page::Notes);
+                if self.notes_allowed() {
+                    self.show(Some(Part::Notes));
                 }
             }
             5 => {
@@ -380,8 +400,8 @@ impl Island {
     pub(crate) fn touch_timers(&mut self) {
         if self.touch.tap.is_some_and(|t| self.now >= t + DOUBLE_MS) && !self.touch.down {
             self.touch.tap = None;
-            if !self.scene.is_card() {
-                self.open_best();
+            if !self.open {
+                self.show(None);
                 self.haptic(false);
             }
         }
@@ -390,22 +410,33 @@ impl Island {
             self.touch.long_done = true;
             self.touch.tap = None;
             self.press.target = 0.0;
-            if !self.typing() && self.scene != Scene::Open(Page::Notes) {
-                self.haptic(true);
-                self.open_app();
+            let part = self.touch.blob.or(match self.scene {
+                Scene::Media(k) => Some(Part::Media(k)),
+                Scene::Activity(k) => Some(Part::Activity(k)),
+                _ => None,
+            });
+            match part {
+                _ if self.typing() => {}
+                Some(p @ (Part::Media(_) | Part::Activity(_) | Part::Note(_))) => {
+                    self.haptic(true);
+                    self.open_app(p);
+                }
+                None => {
+                    self.haptic(true);
+                    self.show(None);
+                }
+                _ => {}
             }
         }
     }
 
-    /// Opens the app behind whatever is showing.
-    fn open_app(&mut self) {
-        match self.scene {
-            Scene::Media(k) | Scene::Open(Page::Media(k)) => self.act(act::MEDIA_OPEN, k, 0.0),
-            Scene::Activity(k) | Scene::Open(Page::Activity(k)) => {
-                self.act(act::ACTIVITY_OPEN, k, 0.0)
-            }
-            Scene::Note(k) => self.act(act::NOTE_OPEN, k, 0.0),
-            _ => return self.open_page(Page::Controls),
+    /// Opens the app behind this.
+    fn open_app(&mut self, part: Part) {
+        match part {
+            Part::Media(k) => self.act(act::MEDIA_OPEN, k, 0.0),
+            Part::Activity(k) => self.act(act::ACTIVITY_OPEN, k, 0.0),
+            Part::Note(k) => self.act(act::NOTE_OPEN, k, 0.0),
+            _ => return,
         }
         self.close();
     }
@@ -436,11 +467,7 @@ impl Island {
     fn press_hit(&mut self, hit: Hit) {
         self.haptic(false);
         match hit {
-            Hit::Bubble => match self.bubble_scene {
-                Some(Scene::Media(k)) => self.open_page(Page::Media(k)),
-                Some(Scene::Activity(k)) => self.open_page(Page::Activity(k)),
-                _ => self.open_page(Page::Controls),
-            },
+            Hit::Bubble => self.show(None),
             Hit::PlayPause(k) => self.toggle_media(k),
             Hit::Next(k) => self.act(act::MEDIA_NEXT, k, 0.0),
             Hit::Prev(k) => self.act(act::MEDIA_PREV, k, 0.0),
@@ -453,7 +480,22 @@ impl Island {
                     self.act(act::MEDIA_SEEK, k, to as f32);
                 }
             }
-            Hit::OpenApp => self.open_app(),
+            Hit::OpenApp(part) => self.open_app(part),
+            Hit::Like(k) => self.act(act::MEDIA_LIKE, k, 0.0),
+            Hit::Info(part) => {
+                let which = match part {
+                    Part::Weather => info::WEATHER,
+                    Part::Network => info::NETWORK,
+                    Part::Memory => info::MEMORY,
+                    Part::Alarm => info::ALARM,
+                    _ => info::POWER,
+                };
+                self.act(act::INFO_OPEN, which, 0.0);
+                // The weather only loads again.
+                if part != Part::Weather {
+                    self.close();
+                }
+            }
             Hit::ActivityButton(k, i) => {
                 self.act(act::ACTIVITY_ACTION, k, i as f32);
                 if self.auto_opened {
@@ -537,7 +579,6 @@ impl Island {
                 self.act(act::APP, i as i32, 0.0);
                 self.close();
             }
-            Hit::Dot(p) => self.open_page(p),
             Hit::Brightness | Hit::Volume | Hit::TorchLevel => {}
         }
     }

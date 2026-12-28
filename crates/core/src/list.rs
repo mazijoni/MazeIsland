@@ -5,7 +5,7 @@
 
 use crate::icons::Icon;
 
-pub const HEADER: usize = 16;
+pub const HEADER: usize = 20;
 
 pub mod op {
     pub const SAVE: i32 = 1;
@@ -20,9 +20,12 @@ pub mod op {
     pub const ARC: i32 = 10; // l t r b start sweep stroke color
     pub const GLOW: i32 = 11; // x y radius_x radius_y core alpha
     pub const WAVE: i32 = 12; // l r y height length phase stroke color
+    pub const PLATE: i32 = 13; // l t r b radius tint shine: a sheet of acrylic
     pub const TEXT_DEF: i32 = 20; // slot utf16_len chars...
     pub const ICON_DEF: i32 = 21; // icon word_len words...
     pub const ACTION: i32 = 22; // code key value
+    pub const BLUR: i32 = 23; // id, l t r b now, l t r b at rest, radius strength: what's behind here gets blurred
+    pub const TOUCH: i32 = 24; // l t r b: this part of the window takes touches
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -67,6 +70,17 @@ impl Rect {
             r: self.r + by,
             b: self.b + by,
         }
+    }
+}
+
+/// Blends two rectangles.
+pub fn mix(a: Rect, b: Rect, t: f32) -> Rect {
+    let m = |a: f32, b: f32| a + (b - a) * t;
+    Rect {
+        l: m(a.l, b.l),
+        t: m(a.t, b.t),
+        r: m(a.r, b.r),
+        b: m(a.b, b.b),
     }
 }
 
@@ -134,6 +148,35 @@ impl List {
 
     pub fn action(&mut self, code: i32, key: i32, value: f32) {
         self.prep.extend([op::ACTION, code, key, f(value)]);
+    }
+
+    pub fn blur(&mut self, id: i32, now: Rect, rest: Rect, radius: f32, strength: f32) {
+        self.prep.extend([op::BLUR, id]);
+        for r in [now, rest] {
+            self.prep.extend([f(r.l), f(r.t), f(r.r), f(r.b)]);
+        }
+        self.prep.extend([f(radius), f(strength)]);
+    }
+
+    pub fn touchable(&mut self, r: Rect) {
+        self.prep
+            .extend([op::TOUCH, f(r.l), f(r.t), f(r.r), f(r.b)]);
+    }
+
+    /// Tinted glass with a fine grain and a light edge.
+    pub fn plate(&mut self, r: Rect, radius: f32, tint: u32) {
+        let c = self.color(tint);
+        let shine = f(self.alpha.clamp(0.0, 1.0));
+        self.draw.extend([
+            op::PLATE,
+            f(r.l),
+            f(r.t),
+            f(r.r),
+            f(r.b),
+            f(radius),
+            c,
+            shine,
+        ]);
     }
 
     fn color(&self, c: u32) -> i32 {

@@ -51,9 +51,15 @@ final class Prefs {
         return store(c).getFloat(s.key, s.value);
     }
 
+    static float get(Context c, String key) {
+        for (Spec s : specs()) if (s.key.equals(key)) return get(c, s);
+        return 0;
+    }
+
     static void set(Context c, Spec s, float value) {
         store(c).edit().putFloat(s.key, value).apply();
         Hub.event(Native.SETTING, "", s.index, value);
+        if (Hub.island != null) Hub.island.settingChanged();
     }
 
     static void sendAll(Context c) {

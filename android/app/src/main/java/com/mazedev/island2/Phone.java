@@ -1,5 +1,6 @@
 package com.mazedev.island2;
 
+import android.app.AlarmManager;
 import android.app.KeyguardManager;
 import android.app.NotificationManager;
 import android.content.BroadcastReceiver;
@@ -58,6 +59,8 @@ final class Phone {
         f.addAction(AudioManager.RINGER_MODE_CHANGED_ACTION);
         f.addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED);
         f.addAction(VOLUME_CHANGED);
+        f.addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED);
+        f.addAction(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED);
         if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, f, Context.RECEIVER_NOT_EXPORTED);
         else context.registerReceiver(receiver, f);
         context.getContentResolver().registerContentObserver(Settings.System.CONTENT_URI, true, settings);
@@ -89,11 +92,13 @@ final class Phone {
             switch (String.valueOf(i.getAction())) {
                 case Intent.ACTION_SCREEN_OFF:
                     state(Native.SCREEN_ON, 0);
+                    if (Hub.island != null) Hub.island.screen(false);
                     break;
                 case Intent.ACTION_SCREEN_ON:
                     sendClock();
                     sendLock();
                     state(Native.SCREEN_ON, 1);
+                    if (Hub.island != null) Hub.island.screen(true);
                     // Icons that couldn't be fetched last time, and the widget's bar, which rests in the dark.
                     Apps.wantIcons(c);
                     Notes.get(c).wantIcons();
@@ -106,6 +111,12 @@ final class Phone {
                     break;
                 case PowerManager.ACTION_POWER_SAVE_MODE_CHANGED:
                     sendSaver();
+                    break;
+                case Intent.ACTION_AIRPLANE_MODE_CHANGED:
+                    alert(Native.ALERT_PLANE, i.getBooleanExtra("state", false) ? 1 : 0, R.string.airplane);
+                    break;
+                case AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED:
+                    if (Hub.island != null && Hub.island.facts != null) Hub.island.facts.alarm();
                     break;
                 case VOLUME_CHANGED:
                     sendVolume();
@@ -245,6 +256,7 @@ final class Phone {
         @Override
         public void onTorchModeChanged(String id, boolean on) {
             if (!id.equals(torch)) return;
+            lit = on;
             double level = on ? 1 : 0;
             if (on && torchMax > 1 && Build.VERSION.SDK_INT >= 33) {
                 try {
@@ -298,6 +310,12 @@ final class Phone {
             sendSound();
             if (code == Native.DO_TORCH) state(Native.TORCH, 0);
         }
+    }
+
+    private boolean lit;
+
+    void toggleTorch() {
+        set(Native.DO_TORCH, lit ? 0 : 1);
     }
 
     private void setTorch(float value) throws CameraAccessException {

@@ -9,10 +9,13 @@ import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
+import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Region;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.os.Build;
@@ -36,14 +39,19 @@ import android.view.textclassifier.TextClassifier;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 
+import java.util.Random;
+
 /**
  * Replays the engine's display list. There are no layout or animation decisions here: it asks for a frame, draws it, and
  * sleeps for as long as the engine says. List format: crates/core/src/list.rs.
  */
 final class IslandView extends FrameLayout implements Choreographer.FrameCallback {
     interface Host {
-        /** All in dp. {@code height} is how tall the window has to be right now. */
-        void place(float height, float left, float top, float right, float bottom, boolean typing);
+        /**
+         * The window in dp, then the parts that take touches in pixels: the box around all of them, and exactly. The host
+         * may change {@code touch}.
+         */
+        void place(float left, float top, float right, float bottom, Rect box, Region touch, boolean typing);
 
         void act(int code, int key, float value);
     }
@@ -66,6 +74,9 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
         int weight;
     }
 
+    /** Shared by the island and the side bar. */
+    private static final SparseArray<Picture> pictures = new SparseArray<>();
+
     private static final class Picture {
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         final BitmapShader shader;
@@ -80,14 +91,17 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
     }
 
     private final Host host;
+    private final boolean bar;
     private final float density;
-    private long engine = Native.create();
+    private final Plates plates;
+    /** The blur windows this view may use. */
+    private final int lowPlate, highPlate;
+    private long engine;
     private int[] words = new int[4096];
     private boolean queued;
 
     private final Slot[] slots = new Slot[SLOTS];
     private final SparseArray<Path> icons = new SparseArray<>();
-    private final SparseArray<Picture> pictures = new SparseArray<>();
     private final SparseArray<Bitmap> glows = new SparseArray<>();
     private final Paint soft = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -99,12 +113,17 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
     private final Matrix matrix = new Matrix();
     private final Paint.FontMetrics metrics = new Paint.FontMetrics();
 
-    /** Left edge of the window on the screen, in dp. */
-    float originX;
+    /** Where the window is on the screen, in dp. */
+    float originX, originY;
 
-    IslandView(Context context, Host host) {
+    IslandView(Context context, Host host, Plates plates, boolean bar) {
         super(context);
         this.host = host;
+        this.plates = plates;
+        lowPlate = bar ? 2 : 0;
+        highPlate = bar ? 2 : 1;
+        this.bar = bar;
+        engine = Native.create(bar);
         density = getResources().getDisplayMetrics().density;
         setWillNotDraw(false);
         stroke.setStyle(Paint.Style.STROKE);
@@ -126,10 +145,9 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
         schedule();
     }
 
-    void picture(int id, Bitmap bitmap) {
+    static void picture(int id, Bitmap bitmap) {
         if (bitmap == null) pictures.remove(id);
         else pictures.put(id, new Picture(bitmap));
-        invalidate();
     }
 
     void release() {
@@ -163,7 +181,8 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
         int next = words[2];
         prepare();
         if (engine == 0) return;
-        host.place(at(7), at(3), at(4), at(5), at(6), (words[12] & 1) != 0);
+        box.set((int) (at(3) * density), (int) (at(4) * density), (int) (at(5) * density), (int) (at(6) * density));
+        host.place(at(16), at(17), at(18), at(19), box, touch, (words[12] & 1) != 0);
         placeField();
         if ((words[12] & 4) != 0) invalidate();
         if (next == 0) schedule();
@@ -177,7 +196,9 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
     /** The one-time part of the list: new strings, new icons, things to do. */
     private void prepare() {
         final int end = words[0];
-        for (int i = 16; i < end; ) {
+        touch.setEmpty();
+        beginPlates();
+        for (int i = 20; i < end; ) {
             switch (words[i]) {
                 case 20: {
                     int length = words[i + 2];
@@ -196,11 +217,41 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
                     i += 3 + length;
                     break;
                 }
+                case 23:
+                    for (int k = 0; k < 4; k++) {
+                        now[k] = at(i + 2 + k);
+                        rest[k] = at(i + 6 + k);
+                    }
+                    plates.put(words[i + 1], now, rest, at(i + 10), at(i + 11));
+                    i += 12;
+                    break;
+                case 24:
+                    touch.union(new Rect((int) (at(i + 1) * density), (int) (at(i + 2) * density), (int) (at(i + 3) * density),
+                            (int) (at(i + 4) * density)));
+                    i += 5;
+                    break;
                 default:
                     host.act(words[i + 1], words[i + 2], at(i + 3));
+                    if (engine == 0) return;
                     i += 4;
             }
         }
+        endPlates();
+    }
+
+    private final Rect box = new Rect();
+    private final Region touch = new Region();
+    private final float[] now = new float[4], rest = new float[4];
+
+    /** The island has plates 0 and 1 for itself and everything from 10 up for its blobs; the side bar has number 2. */
+    private void beginPlates() {
+        plates.begin(lowPlate, highPlate);
+        if (!bar) plates.begin(10, Integer.MAX_VALUE);
+    }
+
+    private void endPlates() {
+        plates.end(lowPlate, highPlate);
+        if (!bar) plates.end(10, Integer.MAX_VALUE);
     }
 
     private Path readPath(int i, int end) {
@@ -221,7 +272,7 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
     protected void onDraw(Canvas c) {
         c.save();
         c.scale(density, density);
-        c.translate(-originX, 0);
+        c.translate(-originX, -originY);
         final int end = words[1];
         for (int i = words[0]; i < end; ) {
             switch (words[i]) {
@@ -293,6 +344,10 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
                     wave(c, i);
                     i += 9;
                     break;
+                case 13:
+                    plate(c, i);
+                    i += 8;
+                    break;
                 default:
                     i = end;
             }
@@ -322,6 +377,44 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
             glows.put(coreBits, b);
         }
         return b;
+    }
+
+    private final Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG), edge = new Paint(Paint.ANTI_ALIAS_FLAG), grain = new Paint();
+    private LinearGradient sheenLight, edgeLight;
+
+    /** Acrylic: a tint, light falling on it from above, a fine grain so it doesn't look like plastic, and a bright edge. */
+    private void plate(Canvas c, int i) {
+        float l = at(i + 1), t = at(i + 2), r = at(i + 3), b = at(i + 4), round = at(i + 5), shine = at(i + 7);
+        if (sheenLight == null) {
+            // One unit tall, and stretched to each plate.
+            sheenLight = new LinearGradient(0, 0, 0, 1, new int[]{0x1CFFFFFF, 0x06FFFFFF, 0x00FFFFFF}, new float[]{0, 0.45f, 1}, Shader.TileMode.CLAMP);
+            edgeLight = new LinearGradient(0, 0, 0, 1, new int[]{0x66FFFFFF, 0x1EFFFFFF, 0x2EFFFFFF}, new float[]{0, 0.4f, 1}, Shader.TileMode.CLAMP);
+            sheen.setShader(sheenLight);
+            edge.setShader(edgeLight);
+            edge.setStyle(Paint.Style.STROKE);
+            edge.setStrokeWidth(0.8f);
+            Random random = new Random(7);
+            int[] px = new int[96 * 96];
+            for (int k = 0; k < px.length; k++) px[k] = random.nextInt(14) << 24 | (random.nextBoolean() ? 0xFFFFFF : 0);
+            BitmapShader dots = new BitmapShader(Bitmap.createBitmap(px, 96, 96, Bitmap.Config.ARGB_8888), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
+            Matrix small = new Matrix();
+            small.setScale(1 / density, 1 / density);
+            dots.setLocalMatrix(small);
+            grain.setShader(dots);
+        }
+        fill.setColor(words[i + 6]);
+        c.drawRoundRect(l, t, r, b, round, round, fill);
+        int alpha = Math.round(shine * 255);
+        matrix.setScale(1, Math.max(1, b - t));
+        matrix.postTranslate(0, t);
+        sheenLight.setLocalMatrix(matrix);
+        edgeLight.setLocalMatrix(matrix);
+        sheen.setAlpha(alpha);
+        edge.setAlpha(alpha);
+        grain.setAlpha(alpha);
+        c.drawRoundRect(l, t, r, b, round, round, sheen);
+        c.drawRoundRect(l, t, r, b, round, round, grain);
+        c.drawRoundRect(l + 0.4f, t + 0.4f, r - 0.4f, b - 0.4f, round - 0.4f, round - 0.4f, edge);
     }
 
     /** A sine line, as short curves through points an eighth of a wave apart. */
@@ -415,7 +508,7 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
         int action = e.getActionMasked();
         // Android's numbers for down, up, move, cancel and outside are the engine's too.
         if (action > MotionEvent.ACTION_OUTSIDE) return true;
-        Native.touch(engine, now(), action, e.getX() / density + originX, e.getY() / density);
+        Native.touch(engine, now(), action, e.getX() / density + originX, e.getY() / density + originY);
         schedule();
         return true;
     }
@@ -446,7 +539,7 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
         if (fields[want] == null) fields[want] = makeField(want);
         EditText field = fields[want];
         LayoutParams p = (LayoutParams) field.getLayoutParams();
-        int left = Math.round((at(8) - originX) * density), top = Math.round(at(9) * density);
+        int left = Math.round((at(8) - originX) * density), top = Math.round((at(9) - originY) * density);
         int width = Math.round((at(10) - at(8)) * density), height = Math.round((at(11) - at(9)) * density);
         if (p.leftMargin != left || p.topMargin != top || p.width != width || p.height != height) {
             p.leftMargin = left;
