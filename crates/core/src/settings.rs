@@ -57,7 +57,7 @@ settings! {
         style "Style" "Acrylic is see-through and blurs what's behind it. Android turns the blur off during Battery Saver." Kind::Choice(&["Acrylic", "Black"]) => 0.0;
         darkness "Acrylic darkness" "" slide(20.0, 95.0, 5.0, "%") => 65.0;
         blur "Acrylic blur" "" slide(0.0, 100.0, 5.0, "%") => 60.0;
-        glass_pill "Acrylic when closed too" "Off keeps the small island black." Kind::Toggle => 1.0;
+        glass_pill "Acrylic when closed too" "Off keeps it black, so it blends in with the camera." Kind::Toggle => 0.0;
         idle_pill "Show when nothing is happening" "Off hides it until there's something to show." Kind::Toggle => 1.0;
         roundness "Corner roundness when open" "" slide(8.0, 40.0, 1.0, "") => 26.0;
         bounce "Bounce" "" slide(0.0, 100.0, 5.0, "%") => 35.0;

@@ -61,7 +61,7 @@ impl Phone {
     fn height(&self) -> f32 {
         self.area()[3]
     }
-    /// The parts of the window that take touches: the pill, or each blob from the top.
+    /// The parts of the window that take touches: each blob, or only the island on the camera.
     fn blobs(&self) -> Vec<[f32; 4]> {
         let (mut i, mut found) = (HEADER, vec![]);
         while i < self.out[0] as usize {
@@ -74,6 +74,9 @@ impl Phone {
                     5
                 }
             };
+        }
+        if found.len() > 1 {
+            found.remove(0);
         }
         found
     }
@@ -537,7 +540,7 @@ fn a_pinhole_sits_on_the_camera_and_grows_for_music() {
         "round, centred where the pill was"
     );
     let [l, _, r, _] = p.area();
-    assert!((44.0..60.0).contains(&(r - l)), "still easy to hit");
+    assert!((119.0..125.0).contains(&(r - l)), "still easy to hit");
 
     p.song(1, true);
     p.run(800.0);
@@ -633,20 +636,28 @@ fn wave_height(p: &Phone) -> f32 {
     f32::from_bits(p.out[i + 4] as u32)
 }
 
+/// How wide the black part around the camera is.
+fn black(p: &Phone) -> f32 {
+    let i = (p.out[0] as usize..p.out.len())
+        .find(|&i| p.out[i] == 5 && p.out[i + 6] == 0xFF00_0000u32 as i32)
+        .unwrap();
+    f32::from_bits(p.out[i + 3] as u32) - f32::from_bits(p.out[i + 1] as u32)
+}
+
 #[test]
 fn pausing_goes_back_to_the_pinhole_at_once() {
     let mut p = Phone::new();
     p.set(Set::closed, 1.0);
     p.run(600.0);
-    let closed = p.area();
+    let closed = black(&p);
     p.song(1, true);
     p.run(1000.0);
-    assert_ne!(p.area(), closed);
+    assert_ne!(black(&p), closed);
     p.song(1, false);
     p.run(400.0);
-    assert_ne!(p.area(), closed, "not between two songs");
+    assert_ne!(black(&p), closed, "not between two songs");
     p.run(1300.0);
-    assert_eq!(p.area(), closed);
+    assert_eq!(black(&p), closed);
 
     p.tap(MID, PILL_Y);
     p.run(700.0);
@@ -666,7 +677,7 @@ fn pausing_goes_back_to_the_pinhole_at_once() {
     p.run(1500.0);
     assert!(!p.open());
     p.run(900.0);
-    assert_eq!(p.area(), closed);
+    assert_eq!(black(&p), closed);
 }
 
 #[test]
@@ -860,7 +871,7 @@ fn blobs_are_separate_and_never_overlap() {
     assert!(p.open());
     p.island.touch(p.now, OUTSIDE, MID, all[1][1] - 4.0);
     p.run(900.0);
-    assert!(!p.open() && plates(&p).len() == 1);
+    assert!(!p.open() && plates(&p).is_empty());
 }
 
 #[test]
@@ -892,7 +903,7 @@ fn blobs_arrive_and_leave_without_a_jump() {
             last = Some(top);
         }
     }
-    assert_eq!(plates(&p).len(), 1, "only the pill is left");
+    assert!(plates(&p).is_empty(), "all of them are gone");
 }
 
 #[test]
@@ -939,10 +950,15 @@ fn blur_follows_the_blobs_and_turns_off_with_android() {
             .unwrap();
         (p.out[i + 6] as u32) >> 24
     };
+    p.set(Set::glass_pill, 1.0);
     p.run(500.0);
     assert_eq!(blurred(&p), 0);
     let dark = tint(&p);
+    p.set(Set::glass_pill, 0.0);
     p.state(state::BLUR, 1.0);
+    p.run(500.0);
+    assert_eq!(blurred(&p), 0, "black");
+    p.set(Set::glass_pill, 1.0);
     p.run(500.0);
     assert_eq!(blurred(&p), 1, "the pill");
     assert!(tint(&p) < dark, "without blur it has to be darker to read");
@@ -1138,4 +1154,107 @@ fn settings_table_is_sound() {
     keys.sort();
     keys.dedup();
     assert_eq!(keys.len(), SPECS.len());
+}
+
+/// Opens with one touch that goes down, wanders to the side and comes up again.
+fn opens_after(p: &mut Phone, x: f32, y: f32, wander: (f32, f32), ms: f64) -> bool {
+    p.island.touch(p.now, DOWN, x, y);
+    p.run(ms / 2.0);
+    p.island.touch(p.now, MOVE, x + wander.0, y + wander.1);
+    p.run(ms / 2.0);
+    p.island.touch(p.now, UP, x + wander.0, y + wander.1);
+    p.run(190.0);
+    let open = p.open();
+    p.event(ev::CLOSE, "", &[]);
+    p.run(1000.0);
+    open
+}
+
+#[test]
+fn the_closed_island_is_easy_to_hit() {
+    for hole in [false, true] {
+        for song in [false, true] {
+            let mut p = Phone::new();
+            p.set(Set::closed, hole as u8 as f64);
+            if song {
+                p.song(1, true);
+            }
+            p.run(1000.0);
+            let [l, t, r, b] = p.blobs()[0];
+            assert!(r - l >= 119.0 && r - l < 200.0 && t == 0.0 && (42.0..=60.0).contains(&b));
+            let window = f32::from_bits(p.out[7] as u32);
+            assert!(window >= b, "all of it is in the window");
+            for (x, y) in [(MID, 2.0), (MID - 55.0, 20.0), (MID + 55.0, 40.0)] {
+                assert!(x > l && x < r && y < b);
+                assert!(opens_after(&mut p, x, y, (0.0, 0.0), 60.0), "a tap");
+                assert!(
+                    opens_after(&mut p, x, y, (13.0, 6.0), 90.0),
+                    "a rolling thumb"
+                );
+                assert!(opens_after(&mut p, x, y, (-3.0, -12.0), 90.0), "upwards");
+                assert!(opens_after(&mut p, x, y, (2.0, 2.0), 380.0), "a slow one");
+                assert!(opens_after(&mut p, x, y, (4.0, 25.0), 120.0), "a pull");
+            }
+        }
+    }
+}
+
+#[test]
+fn it_answers_a_finger_at_once() {
+    let mut p = Phone::new();
+    p.run(500.0);
+    let before = p.out.clone();
+    p.island.touch(p.now, DOWN, MID, PILL_Y);
+    p.run(30.0);
+    assert_ne!(before, p.out, "swells");
+    p.island.touch(p.now, UP, MID, PILL_Y);
+    p.run(5.0);
+    assert!(p.did(act::HAPTIC).is_some(), "and ticks before it opens");
+}
+
+#[test]
+fn the_camera_closes_it_again_but_not_by_accident() {
+    let mut p = Phone::new();
+    p.tap(MID, PILL_Y);
+    p.run(200.0);
+    assert!(p.open());
+    p.tap(MID, PILL_Y);
+    p.run(200.0);
+    assert!(p.open(), "an impatient second tap");
+    p.run(600.0);
+    p.tap(MID, PILL_Y);
+    p.run(900.0);
+    assert!(!p.open());
+}
+
+#[test]
+fn around_the_camera_it_is_black() {
+    let mut p = Phone::new();
+    p.state(state::BLUR, 1.0);
+    p.song(1, true);
+    p.run(1000.0);
+    assert!(plates(&p).is_empty(), "no acrylic when closed");
+    p.event(ev::OPEN, "", &[]);
+    p.run(1000.0);
+    assert_eq!(plates(&p).len(), p.blobs().len(), "only the blobs");
+    p.event(ev::CLOSE, "", &[]);
+    p.set(Set::glass_pill, 1.0);
+    p.run(1000.0);
+    assert_eq!(plates(&p).len(), 1, "unless asked for");
+}
+
+#[test]
+fn every_player_and_the_notes_come_before_the_facts() {
+    let mut p = Phone::new();
+    facts(&mut p);
+    for key in 1..=3 {
+        p.song(key, key == 1);
+    }
+    p.event(ev::OPEN, "", &[]);
+    p.run(1200.0);
+    let all = p.blobs();
+    // Three players, controls, notes, four facts.
+    assert_eq!(all.len(), 9);
+    assert!(all[..5].iter().all(|b| b[2] - b[0] > 300.0));
+    assert!(all[5..].iter().all(|b| b[2] - b[0] < 220.0));
 }

@@ -24,7 +24,7 @@ This branch shares no code with the Kotlin version on `main`.
 - **Alerts:** charging, charged enough, Battery Saver, sound mode, headphones, airplane mode
 - **Extras, off until you turn them on:** light around the edge for notifications, a warm screen for the evening, shake for the flashlight
 - **Gestures:** tap or pull down to open, long press for the app, double tap for the flashlight (or something else)
-- Closed, it can be a pill or just a pinhole over the camera, and it lines itself up with the camera hole
+- Closed, it's black so it blends in with the camera: a pill or just a pinhole, lined up with the hole by itself. It can be acrylic too
 
 It needs Android 11 or newer, and Android 12 for the blur.
 

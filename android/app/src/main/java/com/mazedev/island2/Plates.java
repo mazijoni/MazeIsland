@@ -23,7 +23,7 @@ import android.view.WindowManager.LayoutParams;
  * the window is a little larger than the blob, and Android blurs exactly the area the view covers.
  */
 final class Plates {
-    private static final int COUNT = Build.VERSION.SDK_INT >= 31 ? 12 : 0;
+    private static final int COUNT = Build.VERSION.SDK_INT >= 31 ? 14 : 0;
     /** Blur at full strength, in dp. */
     private static final float MOST = 40;
 

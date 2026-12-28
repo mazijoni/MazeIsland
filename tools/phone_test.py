@@ -80,6 +80,12 @@ def blobs():
     return [b for b in rects() if b[1] > 45]
 
 
+def notes_blob():
+    """The last of the wide ones: the small facts below it are half as wide."""
+    wide = [b for b in blobs() if b[2] - b[0] > W * 0.7]
+    return wide[-1] if wide else None
+
+
 def blob(i):
     """One of them, or a guess when it isn't there, so one failure doesn't end the whole test."""
     all_ = blobs()
@@ -213,6 +219,14 @@ def functions():
         enable(NEW)
     check(f"touches beside the pill reach the app below ({areas} of {width} px taken)", all(0 < a < width / 2 for a in areas))
     shot("01-idle")
+
+    # A thumb is not a mouse: beside the camera, rolling a little, slowly.
+    for x, y, dx, dy, ms in ((W / 2 - 50, 10, 0, 0, 60), (W / 2 + 50, 42, 12, 5, 120), (W / 2, 24, 4, -10, 200), (W / 2 + 20, 5, 0, 0, 350)):
+        swipe(x, y, x + dx, y + dy, ms)
+        time.sleep(2)
+        check(f"a clumsy tap opens it ({x:.0f}, {y}, moving {dx}, {dy} in {ms} ms)", bool(blobs()))
+        outside()
+        time.sleep(2.5)
 
     fake("song", 6)
     shot("02-song")
@@ -574,14 +588,14 @@ def open_notes():
 
 
 def pad(what):
-    """Taps something in the notes blob, which is the last one, and the only one while typing."""
-    all_ = blobs()
-    if not all_:
+    """Taps something in the notes blob, which is the only one while typing."""
+    box = notes_blob()
+    if not box:
         say(f"     (it had closed by itself, opening it again for '{what}')")
         tap(W / 2, 24)
         time.sleep(3)
-        all_ = blobs()
-    l, t, r_, b = all_[-1]
+        box = notes_blob()
+    l, t, r_, b = box or (8, 58, W - 8, 226)
     x, y = dict(text=((l + r_) / 2, t + 90), done=(r_ - 38, t + 31), plus=(r_ - 28, t + 31), full=(r_ - 74, t + 31),
                 sites=(l + 147, t + 31), back=(l + 26, b - 21))[what]
     tap(x, y)
@@ -790,7 +804,7 @@ def pinhole():
     shot("16-pinhole")
     left, right = touch_region()
     taken, middle = (right - left) / density, (left + right) / 2 / density
-    check(f"the closed island is a pinhole ({taken:.0f} dp of touch area, centred at {middle:.0f} dp)", 40 < taken < 65)
+    check(f"the closed island is a pinhole ({taken:.0f} dp of touch area, centred at {middle:.0f} dp)", 110 < taken < 135)
     tap(middle, 24)
     time.sleep(2)
     check("the pinhole opens on a tap", island_height() > 300)

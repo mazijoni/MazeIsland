@@ -251,8 +251,14 @@ impl Island {
         let radius = self.radius.value.clamp(0.0, h / 2.0);
         p.list.alpha = shown;
         p.list.save();
-        let scale = (1.0 - self.press.value * 0.005) * lerp(0.7, 1.0, shown);
-        p.list.transform(0.0, 0.0, scale, x, y);
+        // It swells under a finger right away, so a tap never feels ignored.
+        let swell = match self.scene {
+            Scene::Battery => 0.0,
+            Scene::Idle if self.pinhole() => 0.03,
+            _ => 0.01,
+        };
+        let scale = (1.0 + self.press.value * swell) * lerp(0.7, 1.0, shown);
+        p.list.transform(0.0, 0.0, scale, x, y + h / 2.0);
         self.draw_bubble(p, body);
         let glass = self.acrylic() && self.settings.on(Set::glass_pill);
         let ink = if glass {

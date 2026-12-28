@@ -164,19 +164,28 @@ impl Island {
             let call = |k: Kind| matches!(k, Kind::Call | Kind::Ringing);
             for first in [true, false] {
                 let some = self.activities.iter().filter(|a| call(a.kind) == first);
-                parts.extend(some.take(4).map(|a| Part::Activity(a.key)));
+                parts.extend(some.map(|a| Part::Activity(a.key)));
             }
         }
-        if self.settings.on(Set::media) {
-            let some = self.media.iter().filter(|m| self.worth_showing(m));
-            parts.extend(some.take(2).map(|m| Part::Media(m.key)));
-        }
+        // Every player. Ones that were paused long ago come last.
+        let players = |recent: bool| {
+            let on = self.settings.on(Set::media);
+            let some = self
+                .media
+                .iter()
+                .filter(move |m| on && self.worth_showing(m) == recent);
+            some.map(|m| Part::Media(m.key))
+        };
+        parts.extend(players(true));
         if self.is(state::TORCH) {
             parts.push(Part::Torch);
         }
         parts.push(Part::Controls);
         if self.settings.on(Set::shortcuts) && !self.apps.is_empty() {
             parts.push(Part::Shortcuts);
+        }
+        if self.notes_allowed() {
+            parts.push(Part::Notes);
         }
         for (part, wanted, known) in [
             (Part::Weather, Set::weather, self.info.weather.is_some()),
@@ -193,9 +202,7 @@ impl Island {
                 parts.push(part);
             }
         }
-        if self.notes_allowed() {
-            parts.push(Part::Notes);
-        }
+        parts.extend(players(false));
         parts
     }
 
@@ -316,9 +323,7 @@ impl Island {
     /// The stack is probably about to open: a tap is waiting for a second one, or a finger is pulling down. Making windows takes longer than a frame,
     /// so they're made now, still invisible. Returns how far down the stack will reach.
     pub(crate) fn warm_up(&mut self) -> Option<f32> {
-        let touched = self
-            .touch
-            .pulling(self.settings.get(Set::double_tap) == 0.0);
+        let touched = self.touch.pulling(self.now);
         if !touched || self.open || !self.blobs.is_empty() || !self.visible() {
             return None;
         }

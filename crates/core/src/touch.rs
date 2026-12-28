@@ -44,8 +44,15 @@ pub enum Hit {
 }
 
 const SLOP: f32 = 9.0;
-const LONG_MS: f64 = 420.0;
-const DOUBLE_MS: f64 = 260.0;
+/// The closed island is at the very top, where a thumb rolls more than it does further down.
+const PILL_SLOP: f32 = 16.0;
+/// Further than this was no tap.
+const PILL_TAP: f32 = 40.0;
+const LONG_MS: f64 = 500.0;
+/// From letting go to touching again.
+const DOUBLE_MS: f64 = 180.0;
+/// A finger that stays put this long is no swipe.
+const STILL_MS: f64 = 45.0;
 
 #[derive(Default)]
 pub struct Touch {
@@ -81,19 +88,27 @@ impl Touch {
         self.drag.is_some_and(|d| d.1 == hit)
     }
 
-    /// On the way to opening the stack. `at_once`: a tap doesn't wait for a second one.
-    pub fn pulling(&self, at_once: bool) -> bool {
-        let finger = self.moved && !self.sideways || at_once && !self.moved;
+    /// On the way to opening the stack.
+    pub fn pulling(&self, now: f64) -> bool {
+        let still = !self.moved && !self.long_done && now >= self.since + STILL_MS;
+        let finger = self.moved && !self.sideways || still;
         self.tap.is_some() && !self.down || self.down && self.blob.is_none() && finger
     }
 
-    pub fn wake(&self) -> f64 {
+    pub fn wake(&self, now: f64) -> f64 {
         let long = if self.down && !self.moved && !self.long_done {
             self.since + LONG_MS
         } else {
             f64::INFINITY
         };
-        self.tap.map_or(long, |t| long.min(t + DOUBLE_MS))
+        let still = self.since + STILL_MS;
+        let soon = if self.down && !self.moved && self.blob.is_none() && now < still {
+            still
+        } else {
+            long
+        };
+        let tap = self.tap.filter(|_| !self.down);
+        tap.map_or(soon, |t| soon.min(t + DOUBLE_MS))
     }
 }
 
@@ -126,7 +141,10 @@ impl Island {
                 self.press.target = if self.touch.blob.is_some() { 0.0 } else { 10.0 };
                 if beside && self.scene == Scene::Hidden {
                     self.touch.long_done = true;
-                    self.close();
+                    // Not for an impatient second tap.
+                    if self.now - self.opened_at > 500.0 {
+                        self.close();
+                    }
                 }
             }
             MOVE if self.touch.down => self.moved(x, y),
@@ -134,6 +152,9 @@ impl Island {
                 self.moved(x, y);
                 self.released();
                 self.let_go();
+                if self.touch.tap.is_some() {
+                    self.press.target = 10.0;
+                }
             }
             CANCEL if self.touch.down => {
                 // Android watches the top edge for its own swipe and takes the touch away partway through one. It may
@@ -215,7 +236,12 @@ impl Island {
         self.touch.at = (x, y);
         let (dx, dy) = (x - self.touch.start.0, y - self.touch.start.1);
         if !self.touch.moved {
-            if dx.hypot(dy) < SLOP || self.touch.long_done {
+            let slop = if self.touch.blob.is_none() {
+                PILL_SLOP
+            } else {
+                SLOP
+            };
+            if dx.hypot(dy) < slop || self.touch.long_done {
                 return;
             }
             self.touch.moved = true;
@@ -350,6 +376,8 @@ impl Island {
                 self.skip(key, dx);
             }
             _ if !sideways && dy > SLOP => self.pull_open(),
+            // Not far enough to mean anything else.
+            _ if dx.hypot(dy) < PILL_TAP => self.tapped(),
             _ => {}
         }
     }
@@ -378,8 +406,11 @@ impl Island {
                 self.haptic(false);
             }
             _ => match self.touch.tap.take() {
-                Some(t) if self.now - t < DOUBLE_MS => self.double_tapped(),
-                _ => self.touch.tap = Some(self.now),
+                Some(t) if self.touch.since - t < DOUBLE_MS => self.double_tapped(),
+                _ => {
+                    self.touch.tap = Some(self.now);
+                    self.haptic(false);
+                }
             },
         }
     }
@@ -406,9 +437,9 @@ impl Island {
     pub(crate) fn touch_timers(&mut self) {
         if self.touch.tap.is_some_and(|t| self.now >= t + DOUBLE_MS) && !self.touch.down {
             self.touch.tap = None;
+            self.press.target = 0.0;
             if !self.open {
                 self.show(None);
-                self.haptic(false);
             }
         }
         let t = &self.touch;

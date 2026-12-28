@@ -30,6 +30,8 @@ const LOW_AT: [f32; 3] = [20.0, 10.0, 5.0];
 /// Just long enough to sit through the gap some players leave between two songs.
 const PAUSED_MS: f64 = 1000.0;
 /// An open player closes this soon after pausing in it, unless it's touched again.
+/// How wide the closed island is for a finger, at least.
+const EASY: f32 = 120.0;
 const PAUSED_CARD_MS: f64 = 3000.0;
 /// For this long after pausing, opening the island still goes to the player.
 const RESUME_MS: f64 = 900_000.0;
@@ -73,7 +75,7 @@ pub struct Island {
     pub(crate) note: Option<i32>,
     pub(crate) replying: bool,
     pub(crate) touched_at: f64,
-    opened_at: f64,
+    pub(crate) opened_at: f64,
 
     pub(crate) scene: Scene,
     pub(crate) previous: Scene,
@@ -657,12 +659,10 @@ impl Island {
         if self.scene == Scene::Battery && visible && !self.low.seen {
             (self.low.seen, self.low.until) = (true, self.now + LOW_MS);
         }
-        let empty = self.scene == Scene::Idle && !self.settings.on(Set::idle_pill);
-        self.shown.target = if visible && !empty && self.scene != Scene::Hidden {
-            100.0
-        } else {
-            0.0
-        };
+        // While the stack is open a black circle stays on the camera.
+        let empty =
+            matches!(self.scene, Scene::Idle | Scene::Hidden) && !self.settings.on(Set::idle_pill);
+        self.shown.target = if visible && !empty { 100.0 } else { 0.0 };
         let (w, h, r) = self.size(self.scene);
         let margin = 8.0 + w / 2.0;
         let middle = self.screen / 2.0;
@@ -823,7 +823,7 @@ impl Island {
         if self.pad.sure_until > 0.0 {
             at = at.min(self.pad.sure_until);
         }
-        at = at.min(self.touch.wake());
+        at = at.min(self.touch.wake(self.now));
         if visible {
             if let (Scene::Media(k), _) | (_, Some(Scene::Media(k))) = self.compact()
                 && let Some(m) = self.media.iter().find(|m| m.key == k && !m.playing)
@@ -911,9 +911,8 @@ impl Island {
         // Touches outside these areas go to the app underneath. The header has the box around all of them.
         let mut areas = Vec::with_capacity(8);
         if visible {
-            if self.scene != Scene::Hidden {
-                areas.push(self.touch_area());
-            }
+            // Also while it's open: touching the camera again closes it.
+            areas.push(self.touch_area());
             areas.extend(self.blobs.iter().filter(|b| !b.leaving).map(|b| b.rest()));
         }
         let mut touch = areas.first().copied().unwrap_or_default();
@@ -935,9 +934,10 @@ impl Island {
             && self.h.value <= self.h.target + 0.1;
         h[7] = f(if calm {
             self.tall = 0.0;
+            let reach = areas.first().map_or(0.0, |r| r.b);
             let pill = self.settings.get(Set::offset_y) + self.pill().max(self.h.target) + 14.0;
             let (_, y) = self.camera();
-            pill.max(if self.pinhole() {
+            pill.max(reach).max(if self.pinhole() {
                 y + self.settings.get(Set::hole) * SOFT + 2.0
             } else {
                 0.0
@@ -991,15 +991,17 @@ impl Island {
         if self.bubble.target > 0.0 {
             r.r += 6.0 + h;
         }
-        // A pinhole is smaller than a fingertip.
-        let extra = ((44.0 - r.w()) / 2.0).max(0.0);
+        // It's small and at the very top, where thumbs aren't precise, and nothing in that part of the status bar needs
+        // touches. So it listens as far down as the status bar reaches.
+        let extra = ((EASY - r.w()) / 2.0).max(0.0);
         (r.l, r.r) = (r.l - extra, r.r + extra);
-        r.t = 0.0;
+        // A camera in a corner gets all of its room on the other side.
+        let push = (-r.l).max(0.0) - (r.r - self.screen).max(0.0);
         Rect {
-            l: r.l.max(0.0),
-            t: r.t,
-            r: r.r.min(self.screen),
-            b: r.b + 4.0,
+            l: (r.l + push).max(0.0),
+            t: 0.0,
+            r: (r.r + push).min(self.screen),
+            b: (r.b + 6.0).max(self.safe.clamp(42.0, 56.0)),
         }
     }
 }
