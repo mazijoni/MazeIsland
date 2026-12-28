@@ -565,8 +565,15 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
         postDelayed(() -> {
             if (typing != want) return;
             if (want == SITE) offerCopied(field);
-            input().showSoftInput(field, 0);
+            keyboard(5);
         }, 120);
+    }
+
+    /** Android ignores the request until the window really has the focus, which on a busy phone takes a while. */
+    private void keyboard(int tries) {
+        if (typing == NONE || keyboard == 1 || tries == 0) return;
+        if (hasWindowFocus()) input().showSoftInput(fields[typing], 0);
+        postDelayed(() -> keyboard(tries - 1), 250);
     }
 
     private void hideField() {

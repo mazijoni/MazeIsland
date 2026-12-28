@@ -173,16 +173,16 @@ impl Island {
         p: &mut Paint,
         id: i32,
         now: Rect,
-        seen: Rect,
-        rest: Rect,
+        (seen, window, strength): (Rect, Rect, f32),
         radius: f32,
         backdrop: i32,
+        dark: f32,
     ) {
         if !self.acrylic() {
             p.list.rect(now, radius, BLACK);
         } else if self.is(state::BLUR) {
-            let strength = p.list.alpha * self.settings.get(Set::blur) / 100.0;
-            p.list.blur(id, seen, rest, radius, strength);
+            let strength = strength * self.settings.get(Set::blur) / 100.0;
+            p.list.blur(id, seen, window, radius, strength);
         }
         if backdrop != 0 {
             let alpha = p.list.alpha;
@@ -190,11 +190,12 @@ impl Island {
             p.list.image(backdrop, now, radius);
             p.list.alpha = alpha;
         }
+        let own = self.tint().max(((dark * 255.0) as u32) << 24 | SMOKE);
         let tint = if backdrop != 0 {
             // The picture is dark enough to need less.
-            (((self.tint() >> 24) * 3 / 4) << 24) | SMOKE
+            (((own >> 24) * 3 / 4) << 24) | SMOKE
         } else {
-            self.tint()
+            own
         };
         if self.acrylic() {
             p.list.plate(now, radius, tint);
@@ -263,7 +264,8 @@ impl Island {
             p.list.alpha = shown * (1.0 - ink);
             let (tw, th) = (self.w.target, self.h.target);
             let rest = Rect::new(self.x.target - tw / 2.0, self.y.target, tw, th);
-            self.draw_plate(p, 0, body, body, rest, radius, 0);
+            let blur = (body, rest.grow(14.0), p.list.alpha);
+            self.draw_plate(p, 0, body, blur, radius, 0, 0.0);
         }
         if ink > 0.0 {
             p.list.alpha = shown * ink;
@@ -318,7 +320,20 @@ impl Island {
                 .map_or(0, |m| m.backdrop),
             _ => 0,
         };
-        self.draw_plate(p, b.id, place, b.seen(), b.rest(), radius, backdrop);
+        // Android's own pop-up is right behind these two.
+        let ringing = |k| {
+            self.activities
+                .iter()
+                .any(|a| a.key == k && a.kind == Kind::Ringing)
+        };
+        let dark = match b.part {
+            Part::Note(_) => 0.86,
+            Part::Activity(k) if ringing(k) => 0.86,
+            _ => 0.0,
+        };
+        let (area, strength) = b.blur();
+        let blur = (area, self.blur_window(b.home), strength * over * aside);
+        self.draw_plate(p, b.id, place, blur, radius, backdrop, dark);
         let growing = b.h.moving();
         if growing {
             p.list.save();
@@ -427,7 +442,8 @@ impl Island {
         if self.acrylic() && self.settings.on(Set::glass_pill) {
             let x = self.x.target + self.w.target / 2.0 + 6.0;
             let rest = Rect::new(x, self.y.target, size, size);
-            self.draw_plate(p, 1, r, r, rest, r.w() / 2.0, 0);
+            let blur = (r, rest.grow(14.0), before * t.min(1.0));
+            self.draw_plate(p, 1, r, blur, r.w() / 2.0, 0, 0.0);
         } else {
             p.list.rect(r, r.w() / 2.0, BLACK);
         }

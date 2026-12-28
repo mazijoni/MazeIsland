@@ -266,7 +266,7 @@ impl Bar {
         let elapsed = (now - self.frame_at).max(0.0);
         self.frame_at = now;
         let dt = if self.animating {
-            (elapsed / 1000.0).min(0.05) as f32
+            (elapsed / 1000.0).min(0.1) as f32
         } else {
             1.0 / 120.0
         };
@@ -372,7 +372,8 @@ impl Bar {
             let mut a = self.settings.get(Set::darkness) / 100.0;
             if blurs {
                 let strength = t * self.settings.get(Set::blur) / 100.0;
-                self.list.blur(BLUR_ID, now, panel, radius, strength);
+                self.list
+                    .blur(BLUR_ID, now, panel.grow(14.0), radius, strength);
             } else {
                 a = a.max(0.8);
             }

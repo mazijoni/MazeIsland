@@ -45,6 +45,7 @@ final class Facts {
         alarm();
         memory();
         network();
+        power();
     }
 
     void stop() {
@@ -101,7 +102,7 @@ final class Facts {
         Hub.event(Native.INFO, "", Native.INFO_MEMORY, (m.totalMem - m.availMem) / gb, m.totalMem / gb);
     }
 
-    private void power() {
+    void power() {
         if (!wanted(context, "power")) return;
         Intent i = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         if (i == null || i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) == 0) return;
@@ -172,20 +173,20 @@ final class Facts {
         String place = place(context);
         Web.NET.execute(() -> {
             try {
-                // "Oslo|59.91|10.75": the place only has to be looked up once.
+                // "Oslo|59.91|10.75|NO": the place only has to be looked up once.
                 SharedPreferences store = Prefs.store(context);
                 String[] found = store.getString("found", "").split("\\|");
-                if (found.length != 3 || !store.getString("foundFor", "").equals(place)) {
+                if (found.length != 4 || !store.getString("foundFor", "").equals(place)) {
                     JSONObject first = new JSONObject(Web.get("https://geocoding-api.open-meteo.com/v1/search?count=1&language="
                             + Locale.getDefault().getLanguage() + "&name=" + encode(place), 100_000, false).text())
                             .getJSONArray("results").getJSONObject(0);
-                    found = new String[]{first.getString("name").replace("|", ""), round(first.getDouble("latitude")), round(first.getDouble("longitude"))};
+                    found = new String[]{first.getString("name").replace("|", ""), round(first.getDouble("latitude")), round(first.getDouble("longitude")),
+                            first.optString("country_code")};
                     store.edit().putString("found", String.join("|", found)).putString("foundFor", place).apply();
                 }
-                boolean american = Locale.getDefault().getCountry().equals("US");
                 JSONObject all = new JSONObject(Web.get("https://api.open-meteo.com/v1/forecast?latitude=" + found[1] + "&longitude=" + found[2]
                         + "&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1"
-                        + (american ? "&temperature_unit=fahrenheit" : ""), 100_000, false).text());
+                        + (found[3].equals("US") ? "&temperature_unit=fahrenheit" : ""), 100_000, false).text());
                 JSONObject current = all.getJSONObject("current"), daily = all.getJSONObject("daily");
                 double sky = current.getInt("weather_code") + (current.optInt("is_day", 1) == 0 ? 100 : 0);
                 double degrees = current.getDouble("temperature_2m");

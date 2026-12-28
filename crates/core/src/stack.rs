@@ -37,6 +37,10 @@ pub(crate) struct Blob {
     /// Seconds until it starts appearing: they come one after another.
     wait: f32,
     pub leaving: bool,
+    /// It arrived. Until then its blur waits for it in its place.
+    pub settled: bool,
+    /// Where it rests, or rested before it started leaving.
+    pub home: Rect,
 }
 
 pub(crate) const GAP: f32 = 8.0;
@@ -61,6 +65,8 @@ impl Blob {
             dx: Spring::at(0.0),
             wait,
             leaving: false,
+            settled: false,
+            home: place,
         }
     }
 
@@ -106,14 +112,34 @@ impl Blob {
         let fade = if self.leaving { 0.2 } else { 0.28 };
         self.t.step(dt, Tune::new(fade, 1.0));
         self.dx.step(dt, Tune::new(0.35, 0.8));
+        if self.leaving {
+            self.settled = false;
+        } else {
+            self.home = self.rest();
+            self.settled |= !self.moving();
+        }
+    }
+
+    /// What Android should blur, and how strongly (0..1). Changing that is work for the phone and eight blobs arrive at
+    /// once, so on the way in and out it stays where it is and only gets stronger or weaker in a few steps.
+    pub fn blur(&self) -> (Rect, f32) {
+        if self.settled {
+            return (self.seen(), 1.0);
+        }
+        let t = ((self.t.value - 20.0) / 80.0).clamp(0.0, 1.0);
+        (self.home, (t * 6.0).ceil() / 6.0)
     }
 }
 
 impl Island {
     /// Everything that should be in the stack right now, from the top.
     pub(crate) fn parts(&self) -> Vec<Part> {
+        self.parts_when(self.open)
+    }
+
+    fn parts_when(&self, open: bool) -> Vec<Part> {
         let note = self.note.map(Part::Note);
-        if !self.open || self.replying {
+        if !open || self.replying {
             return note.into_iter().collect();
         }
         if self.pad.edit.is_some() {
@@ -259,6 +285,47 @@ impl Island {
             b.step(dt, bounce);
         }
         self.blobs.retain(|b| !b.leaving || b.t.value > 0.0);
+    }
+
+    /// The window that blurs behind a blob resting here. It needs some room for the blob to move in, and in a stack that
+    /// scrolls it only changes once in a while.
+    pub(crate) fn blur_window(&self, r: Rect) -> Rect {
+        let (mut t, mut b) = (r.t - 24.0, r.b + 14.0);
+        if self.scroll_room() > 0.0 {
+            let step = 48.0;
+            t = ((r.t / step).round() - 1.0) * step - 8.0;
+            b = t + r.h() + 2.0 * step + 16.0;
+        }
+        Rect {
+            l: r.l - 14.0,
+            t,
+            r: r.r + 14.0,
+            b,
+        }
+    }
+
+    /// A finger is on the small island, so the stack is probably about to open. Making windows takes longer than a frame,
+    /// so they're made now, still invisible. Returns how far down the stack will reach.
+    pub(crate) fn warm_up(&mut self) -> Option<f32> {
+        let touched = self.touch.down && self.touch.blob.is_none() || self.touch.waiting();
+        if !touched || self.open || !self.blobs.is_empty() || !self.visible() {
+            return None;
+        }
+        let parts = self.parts_when(true);
+        let (places, _) = self.layout(&parts);
+        let blurs = self.settings.get(Set::style) == 0.0
+            && self.is(state::BLUR)
+            && self.settings.get(Set::blur) > 0.0;
+        if blurs {
+            for (i, r) in places.iter().enumerate() {
+                // The number each blob is going to get, see `step_stack`.
+                let id = (self.blob_id + i as i32) % 1_000_000 + 11;
+                let window = self.blur_window(*r);
+                let radius = self.settings.get(Set::roundness).min(r.h() / 2.0);
+                self.list.blur(id, *r, window, radius, 0.0);
+            }
+        }
+        places.iter().map(|r| r.b).reduce(f32::max)
     }
 
     /// The blob under a finger.

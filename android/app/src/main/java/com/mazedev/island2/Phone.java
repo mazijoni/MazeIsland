@@ -148,6 +148,8 @@ final class Phone {
             if (level <= 21) state(Native.TIME_LEFT, plugged == 1 ? 0 : minutesLeft());
             state(Native.BATTERY, level);
         }
+        // Known in advance, so it doesn't have to join a stack that's already open.
+        if (plugged == 1 && Hub.island != null && Hub.island.facts != null) Hub.island.facts.power();
         if (charging == 0 && plugged == 1) alert(Native.ALERT_CHARGING, level, R.string.charging);
         battery = level;
         charging = plugged;

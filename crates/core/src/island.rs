@@ -548,7 +548,7 @@ impl Island {
         self.settings.on(Set::wavy) && !self.is(state::SAVER)
     }
 
-    fn visible(&self) -> bool {
+    pub(crate) fn visible(&self) -> bool {
         self.is(state::SCREEN_ON)
             && (self.settings.on(Set::lock_screen) || !self.is(state::LOCKED))
             && (self.settings.on(Set::landscape) || !self.is(state::LANDSCAPE))
@@ -625,7 +625,7 @@ impl Island {
         let elapsed = (now - self.frame_at).max(0.0);
         self.frame_at = now;
         let dt = if self.animating {
-            (elapsed / 1000.0).min(0.05) as f32
+            (elapsed / 1000.0).min(0.1) as f32
         } else {
             1.0 / 120.0
         };
@@ -927,7 +927,9 @@ impl Island {
             };
         }
         [h[3], h[4], h[5], h[6]] = [f(touch.l), f(touch.t), f(touch.r), f(touch.b)];
+        let soon = self.warm_up();
         let calm = self.blobs.is_empty()
+            && soon.is_none()
             && self.scene != Scene::Battery
             && self.shade.value == 0.0
             && self.h.value <= self.h.target + 0.1;
@@ -941,7 +943,8 @@ impl Island {
                 0.0
             })
         } else {
-            let lowest = self.blobs.iter().map(|b| b.rest().b).fold(0.0, f32::max) + 24.0;
+            let lowest = self.blobs.iter().map(|b| b.rest().b).fold(0.0, f32::max);
+            let lowest = lowest.max(soon.unwrap_or(0.0)) + 24.0;
             let dark = self.scene == Scene::Battery || self.shade.value > 0.0;
             self.tall = self
                 .tall

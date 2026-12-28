@@ -24,8 +24,6 @@ import android.view.WindowManager.LayoutParams;
  */
 final class Plates {
     private static final int COUNT = Build.VERSION.SDK_INT >= 31 ? 12 : 0;
-    /** Room around a resting blob, in dp: it comes from above. */
-    private static final float ABOVE = 40, AROUND = 14;
     /** Blur at full strength, in dp. */
     private static final float MOST = 40;
 
@@ -122,14 +120,14 @@ final class Plates {
         }
     }
 
-    /** Everything in dp: where the blob is now, and where it will come to rest. */
-    void put(int id, float[] now, float[] rest, float radius, float strength) {
+    /** Everything in dp: what to blur, and the window to do it in, which has to be around it. */
+    void put(int id, float[] now, float[] place, float radius, float strength) {
         if (COUNT == 0) return;
         Plate p = find(id);
         if (p == null) return;
         p.used = true;
-        int l = Math.round((rest[0] - AROUND) * density), t = Math.round((rest[1] - ABOVE) * density);
-        int w = Math.round((rest[2] + AROUND) * density) - l, h = Math.round((rest[3] + AROUND) * density) - t;
+        int l = Math.round(place[0] * density), t = Math.round(place[1] * density);
+        int w = Math.round(place[2] * density) - l, h = Math.round(place[3] * density) - t;
         LayoutParams a = p.window.getAttributes();
         if (a.x != l || a.y != t || a.width != w || a.height != h) {
             a.x = l;

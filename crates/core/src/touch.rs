@@ -58,7 +58,7 @@ pub struct Touch {
     /// Decided once, when the finger starts moving, so a slanted swipe doesn't flicker between two directions.
     sideways: bool,
     /// The blob under the finger, None for the small island.
-    blob: Option<Part>,
+    pub blob: Option<Part>,
     /// Where the stack was when the finger started scrolling it.
     pub scroll: Option<f32>,
     /// Speed up or down, per second.
@@ -79,6 +79,10 @@ impl Touch {
 
     pub fn dragging(&self, hit: Hit) -> bool {
         self.drag.is_some_and(|d| d.1 == hit)
+    }
+
+    pub fn waiting(&self) -> bool {
+        self.tap.is_some()
     }
 
     pub fn wake(&self) -> f64 {

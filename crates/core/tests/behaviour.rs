@@ -952,6 +952,34 @@ fn blur_follows_the_blobs_and_turns_off_with_android() {
     p.set(Set::style, 1.0);
     p.run(300.0);
     assert_eq!(blurred(&p), 0, "black needs none");
+    // The windows are made while the finger is still down, with the same numbers the blobs get afterwards.
+    p.set(Set::style, 0.0);
+    p.event(ev::CLOSE, "", &[]);
+    p.run(1000.0);
+    let blurs = |p: &Phone| {
+        let (mut i, mut all) = (HEADER, vec![]);
+        while i < p.out[0] as usize {
+            i += match p.out[i] {
+                20 | 21 => 3 + p.out[i + 2] as usize,
+                22 => 4,
+                23 => {
+                    all.push((p.out[i + 1], p.out[i + 6..i + 10].to_vec()));
+                    12
+                }
+                _ => 5,
+            };
+        }
+        all.retain(|b| b.0 > 10);
+        all
+    };
+    p.island.touch(p.now, DOWN, MID, PILL_Y);
+    p.frame();
+    let early = blurs(&p);
+    assert!(early.len() > 1 && f32::from_bits(p.out[7] as u32) > 200.0);
+    p.island.touch(p.now, UP, MID, PILL_Y);
+    p.run(1500.0);
+    assert!(p.open());
+    assert_eq!(blurs(&p), early, "no window has to change");
 }
 
 #[test]

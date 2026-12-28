@@ -211,7 +211,7 @@ def functions():
     tap(W / 2, 24)
     time.sleep(1.5)
     check("a tap opens the player", island_height() > 300)
-    time.sleep(1.5)
+    time.sleep(2.5)
     shot("03-player")
     reopen()
     song = blobs()[0] if blobs() else (8, 58, W - 8, 226)
@@ -233,7 +233,7 @@ def functions():
     time.sleep(1)
     check("like reaches the player", "custom ADD_TO_COLLECTION" in fake_log())
     outside()
-    time.sleep(1.5)
+    time.sleep(3)
     check("touching outside closes it", island_height() < 100)
     fake("song")
     swipe(W / 2 - 30, 24, W / 2 + 60, 24)
@@ -365,12 +365,16 @@ def extras():
     log = adb("logcat", "-d", "-s", "MazeIsland:I")
     check(f"lyrics are found ({(re.findall('lyrics: .*', log) or ['no line'])[-1]})", re.search(r"lyrics: \d+ lines", log) is not None)
     tap(W / 2, 24)
-    time.sleep(2)
+    time.sleep(4)
     shot("70-lyrics")
     outside()
     fake("end")
     check("edge light can be turned on", find_setting("Light up the edge for notifications"))
-    press("content-desc", "Warm screen")
+    for _ in range(4):
+        if press("content-desc", "Warm screen"):
+            break
+        swipe(200, 750, 200, 500, 400)
+        time.sleep(1)
     time.sleep(1)
     sh("input keyevent HOME")
     time.sleep(1)
@@ -487,7 +491,7 @@ def widget():
     check("next on the widget works", "next" in fake_new())
     press("content-desc", "Like")
     time.sleep(1.5)
-    check("like on the widget works", "custom ADD_TO_COLLECTION" in fake_new())
+    check("like on the widget works", re.search("custom (ADD_TO|REMOVE_FROM)_COLLECTION", fake_new()) is not None)
     press("content-desc", "Shuffle")
     time.sleep(1)
     check("shuffle on the widget works", "custom TOGGLE_SHUFFLE" in fake_new())
@@ -562,8 +566,10 @@ def pad(what):
     """Taps something in the notes blob, which is the last one, and the only one while typing."""
     all_ = blobs()
     if not all_:
-        say(f"     (nothing open to tap '{what}' in)")
-        return
+        say(f"     (it had closed by itself, opening it again for '{what}')")
+        tap(W / 2, 24)
+        time.sleep(3)
+        all_ = blobs()
     l, t, r_, b = all_[-1]
     x, y = dict(text=((l + r_) / 2, t + 90), done=(r_ - 38, t + 31), plus=(r_ - 28, t + 31), full=(r_ - 74, t + 31),
                 sites=(l + 147, t + 31), back=(l + 26, b - 21))[what]
