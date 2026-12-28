@@ -7,6 +7,7 @@ This branch shares no code with the Kotlin version on `main`.
 ![Closed with a song, and the side bar](docs/more.jpg)
 ![The low battery warning](docs/battery.jpg)
 ![The Spotify widget on the home screen](docs/widget.jpg)
+![The settings: tap the part of the island you want to change](docs/settings.jpg)
 
 ## What it does
 
