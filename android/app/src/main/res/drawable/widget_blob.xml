@@ -2,5 +2,5 @@
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Only the outline counts: everything in the blob is cut to it. -->
     <solid android:color="#00000000" />
-    <corners android:radius="26dp" />
+    <corners android:radius="@dimen/widget_corner" />
 </shape>

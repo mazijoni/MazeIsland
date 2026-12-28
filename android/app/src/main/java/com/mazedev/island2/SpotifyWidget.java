@@ -16,6 +16,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Shader;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
@@ -25,7 +26,6 @@ import android.os.Bundle;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.SizeF;
-import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -33,8 +33,10 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * The home screen widget, made of the same kind of blobs as the island. Android can't blur what's behind a widget, so
@@ -278,8 +280,8 @@ public final class SpotifyWidget extends AppWidgetProvider {
         v.setViewVisibility(R.id.backdrop, behind ? View.VISIBLE : View.GONE);
         if (behind) v.setImageViewBitmap(R.id.backdrop, full ? t.cover : t.backdrop);
         v.setInt(R.id.backdrop, "setImageAlpha", full || Prefs.get(c, "style") != 0 ? 255 : 158);
-        glass(c, v, R.id.player, R.id.player_glass, R.id.player_edge, behind, full);
-        if (tall || mid) glass(c, v, R.id.more, R.id.more_glass, R.id.more_edge, false, false);
+        glass(c, v, R.id.player_glass, R.id.player_edge, behind, full);
+        if (tall || mid) glass(c, v, R.id.more_glass, R.id.more_edge, false, false);
         // Alone it may be lower than its padding would like.
         if (layout == R.layout.widget_wide) v.setViewPadding(R.id.player_body, dp(c, 12), 0, dp(c, 12), 0);
         if (t.cover != null) v.setImageViewBitmap(R.id.cover, rounded(t.cover, layout == R.layout.widget_tiny || layout == R.layout.widget_row ? 0.14f : 0.09f));
@@ -315,18 +317,14 @@ public final class SpotifyWidget extends AppWidgetProvider {
         return v;
     }
 
-    /** The settings under Look, on one blob. */
-    private static void glass(Context c, RemoteViews v, int blob, int glass, int edge, boolean behind, boolean clear) {
+    /** The settings under Look, on one blob. Not how round it is: it has the corners of every other widget. */
+    private static void glass(Context c, RemoteViews v, int glass, int edge, boolean behind, boolean clear) {
         boolean acrylic = Prefs.get(c, "style") == 0;
         // Without a blur, much lighter than this is hard to read on a busy wallpaper. A cover is darkened less.
         float dark = !acrylic ? behind ? 0.6f : 1 : Math.max(0.7f, Prefs.get(c, "darkness") / 100) * (behind ? 0.8f : 1);
         v.setImageViewResource(glass, acrylic ? R.drawable.widget_glass : R.drawable.widget_black);
         v.setInt(glass, "setImageAlpha", clear ? 0 : Math.round(255 * dark));
         v.setViewVisibility(edge, acrylic ? View.VISIBLE : View.GONE);
-        // Older Android can't change the outline from here.
-        int round = Build.VERSION.SDK_INT >= 31 ? Math.round(Prefs.get(c, "roundness")) : 26;
-        v.setInt(edge, "setImageLevel", round);
-        if (Build.VERSION.SDK_INT >= 31) v.setViewOutlinePreferredRadius(blob, round, TypedValue.COMPLEX_UNIT_DIP);
     }
 
     private static Context waiting;
@@ -334,7 +332,7 @@ public final class SpotifyWidget extends AppWidgetProvider {
 
     /** A setting it follows may have changed. Waits until a slider stops moving. */
     static void restyle(Context c, String key) {
-        if (!key.equals("style") && !key.equals("darkness") && !key.equals("roundness") && !key.equals("backdrop") && !key.equals("widget_flip")) return;
+        if (!key.equals("style") && !key.equals("darkness") && !key.equals("backdrop") && !key.equals("widget_flip")) return;
         waiting = c.getApplicationContext();
         Hub.MAIN.removeCallbacks(RESTYLE);
         Hub.MAIN.postDelayed(RESTYLE, 250);
@@ -353,9 +351,21 @@ public final class SpotifyWidget extends AppWidgetProvider {
     private static void extra(Context c, RemoteViews v, int id, PlaybackState.CustomAction a, String player) {
         v.setViewVisibility(id, a == null ? View.INVISIBLE : View.VISIBLE);
         if (a == null) return;
-        v.setImageViewIcon(id, Icon.createWithResource(player, a.getIcon()));
+        Icon icon = Icon.createWithResource(player, a.getIcon());
+        v.setImageViewIcon(id, icon);
+        // Spotify's are black, for a notification that colors them. No color at all leaves the others as they are.
+        v.setInt(id, "setColorFilter", dark(c, icon, player + a.getIcon()) ? 0xFFFFFFFF : 0);
         v.setContentDescription(id, a.getName());
         v.setOnClickPendingIntent(id, tap(c, CUSTOM, a.getAction()));
+    }
+
+    private static final Map<String, Boolean> darkOnes = new HashMap<>();
+
+    private static boolean dark(Context c, Icon icon, String name) {
+        return darkOnes.computeIfAbsent(name, n -> {
+            Drawable d = icon.loadDrawable(c);
+            return d != null && Apps.dark(Apps.draw(d, 48));
+        });
     }
 
     private static PendingIntent openSpotify(Context c) {

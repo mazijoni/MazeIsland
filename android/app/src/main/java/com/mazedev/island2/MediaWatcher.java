@@ -144,7 +144,8 @@ final class MediaWatcher implements MediaSessionManager.OnActiveSessionsChangedL
             likeIcon = wanted;
             Drawable d = wanted == 0 ? null : Icon.createWithResource(controller.getPackageName(), wanted).loadDrawable(context);
             if (d == null) likeIcon = 0;
-            Hub.picture(key * 4, d == null ? null : Apps.draw(d, iconSize));
+            Bitmap b = d == null ? null : Apps.draw(d, iconSize);
+            Hub.picture(key * 4, b != null && Apps.dark(b) ? Apps.white(b) : b);
         }
 
         private void findWords(String title, String artist, long duration) {

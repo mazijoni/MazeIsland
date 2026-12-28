@@ -143,9 +143,13 @@ def scroll_to(text):
     return False
 
 
-def pixel(x, y):
+def screen():
+    return subprocess.run(["adb", "exec-out", "screencap"], capture_output=True).stdout
+
+
+def pixel(x, y, raw=None):
     """The color at this place, in dp."""
-    raw = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True).stdout
+    raw = raw or screen()
     w = int.from_bytes(raw[:4], "little")
     at = 16 + 4 * (int(y * density) * w + int(x * density))
     return tuple(raw[at:at + 3])
@@ -653,6 +657,11 @@ def widget():
     press("content-desc", "Next")
     time.sleep(1)
     check("next on the widget works", "next" in fake_new())
+    # The pretend Spotify's own icons are black, like the real one's.
+    raw = screen()
+    lit = [max(sum(pixel(x / density + dx, y / density + dy, raw)) for dx in range(-9, 10, 3) for dy in range(-9, 10, 3))
+           for x, y in (where("Like", "content-desc"), where("Shuffle", "content-desc"))]
+    check(f"the player's black icons are white ({lit})", min(lit) > 700)
     press("content-desc", "Like")
     time.sleep(1.5)
     check("like on the widget works", re.search("custom (ADD_TO|REMOVE_FROM)_COLLECTION", fake_new()) is not None)

@@ -133,9 +133,9 @@ public final class Main extends Activity {
     private static void state(boolean playing) {
         session.setPlaybackState(new PlaybackState.Builder()
                 .setActions(PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SEEK_TO | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS)
-                .addCustomAction("TOGGLE_SHUFFLE", "Shuffle", android.R.drawable.ic_menu_rotate)
+                .addCustomAction("TOGGLE_SHUFFLE", "Shuffle", R.drawable.shuffle)
                 .addCustomAction(liked ? "REMOVE_FROM_COLLECTION" : "ADD_TO_COLLECTION", "Like",
-                        liked ? android.R.drawable.btn_star_big_on : android.R.drawable.btn_star_big_off)
+                        liked ? R.drawable.added : R.drawable.add)
                 .setActiveQueueItemId(71)
                 .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, 83_000, 1).build());
     }

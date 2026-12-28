@@ -6,6 +6,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.provider.MediaStore;
@@ -112,6 +113,32 @@ final class Apps {
         d.setBounds(0, 0, size, size);
         d.draw(new Canvas(b));
         return b;
+    }
+
+    /** Whether a picture is too dark to see on the island, like a black icon made for a light background. */
+    static boolean dark(Bitmap b) {
+        int[] px = new int[b.getWidth() * b.getHeight()];
+        b.getPixels(px, 0, b.getWidth(), 0, 0, b.getWidth(), b.getHeight());
+        long light = 0, seen = 0;
+        for (int p : px) {
+            int alpha = p >>> 24;
+            light += (long) alpha * Math.max(p >> 16 & 255, Math.max(p >> 8 & 255, p & 255));
+            seen += alpha;
+        }
+        return seen > 0 && light / seen < 80;
+    }
+
+    /** The same shape in white. */
+    static Bitmap white(Bitmap b) {
+        Bitmap out = Bitmap.createBitmap(b.getWidth(), b.getHeight(), Bitmap.Config.ARGB_8888);
+        new Canvas(out).drawBitmap(b.extractAlpha(), 0, 0, WHITE);
+        return out;
+    }
+
+    private static final Paint WHITE = new Paint();
+
+    static {
+        WHITE.setColor(0xFFFFFFFF);
     }
 
     static String label(Context c, String name) {
