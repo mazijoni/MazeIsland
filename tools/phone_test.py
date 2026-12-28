@@ -82,7 +82,7 @@ def blobs():
 
 def notes_blob():
     """The last of the wide ones: the small facts below it are half as wide."""
-    wide = [b for b in blobs() if b[2] - b[0] > W * 0.7]
+    wide = [b for b in blobs() if b[2] - b[0] > W * 0.7 and b[3] - b[1] > 100]
     return wide[-1] if wide else None
 
 
@@ -252,6 +252,24 @@ def reorder():
     scroll_to("Back to the normal order")
     back = heights()
     check(f"and can be put back ({back})", back == before)
+    outside()
+    time.sleep(1.5)
+    for _ in range(2):
+        sh("input keyevent SLEEP")
+        time.sleep(1.5)
+        sh("input keyevent WAKEUP")
+        time.sleep(0.5)
+        sh("wm dismiss-keyguard")
+        time.sleep(1.5)
+    back = heights()
+    check(f"every section is there after unlocking ({back})", back == before)
+    outside()
+    time.sleep(1.5)
+    adb("install", "-g", "-r", "MazeIsland2.apk")
+    time.sleep(10)
+    back = heights()
+    shot("94-after-update")
+    check(f"and after an update ({back})", back == before)
     outside()
     time.sleep(1)
     fake("clear")

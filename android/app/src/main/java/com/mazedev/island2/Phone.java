@@ -99,12 +99,14 @@ final class Phone {
                     sendLock();
                     state(Native.SCREEN_ON, 1);
                     if (Hub.island != null) Hub.island.screen(true);
+                    NotifyService.reconnect(c);
                     // Icons that couldn't be fetched last time, and the widget's bar, which rests in the dark.
                     Apps.wantIcons(c);
                     Notes.get(c).wantIcons();
                     break;
                 case Intent.ACTION_USER_PRESENT:
-                    sendLock();
+                    // Means unlocked. Asking now can still say it's locked, and nothing would correct that later.
+                    state(Native.LOCKED, 0);
                     break;
                 case Intent.ACTION_BATTERY_CHANGED:
                     sendBattery(i);
@@ -131,7 +133,7 @@ final class Phone {
         }
     };
 
-    private void sendLock() {
+    void sendLock() {
         state(Native.LOCKED, context.getSystemService(KeyguardManager.class).isKeyguardLocked() ? 1 : 0);
     }
 

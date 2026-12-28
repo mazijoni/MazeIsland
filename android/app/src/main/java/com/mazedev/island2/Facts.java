@@ -41,6 +41,7 @@ final class Facts {
     }
 
     void start() {
+        lastWeather();
         weather(false);
         alarm();
         memory();
@@ -49,6 +50,8 @@ final class Facts {
     }
 
     void stop() {
+        stopped = true;
+        Hub.MAIN.removeCallbacks(again);
         Hub.MAIN.removeCallbacks(tick);
     }
 
@@ -193,13 +196,36 @@ final class Facts {
                 double high = daily.getJSONArray("temperature_2m_max").getDouble(0), low = daily.getJSONArray("temperature_2m_min").getDouble(0);
                 String name = found[0];
                 Log.i("MazeIsland", "weather: sky " + sky + ", " + degrees);
-                Hub.MAIN.post(() -> Hub.event(Native.INFO, name, Native.INFO_WEATHER, sky, degrees, high, low));
+                Prefs.store(context).edit().putString("weatherWas", System.currentTimeMillis() + "|" + place.replace("|", "") + "|" + name + "|"
+                        + sky + "|" + degrees + "|" + high + "|" + low).apply();
+                Hub.MAIN.post(() -> {
+                    misses = 0;
+                    Hub.event(Native.INFO, name, Native.INFO_WEATHER, sky, degrees, high, low);
+                });
             } catch (JSONException | RuntimeException e) {
-                Log.i("MazeIsland", "weather: none");
-                // Offline or an unknown place. Try again the next time someone looks, but not in a loop.
-                Hub.MAIN.post(() -> weatherAt = SystemClock.elapsedRealtime() - WEATHER_AGE + 60_000);
+                Log.i("MazeIsland", "weather: none, " + e);
+                // Offline or an unknown place. A few more tries by itself, then only when someone looks.
+                Hub.MAIN.post(() -> {
+                    weatherAt = SystemClock.elapsedRealtime() - WEATHER_AGE + 10_000;
+                    Hub.MAIN.removeCallbacks(again);
+                    if (misses < 4 && !stopped) Hub.MAIN.postDelayed(again, 12_000L << 2 * misses++);
+                });
             }
         });
+    }
+
+    private int misses;
+    private boolean stopped;
+    private final Runnable again = () -> weather(false);
+
+    /** What it was a while ago, until there's an answer. After a restart the phone often isn't online yet. */
+    private void lastWeather() {
+        if (!wanted(context, "weather")) return;
+        String[] was = Prefs.store(context).getString("weatherWas", "").split("\\|");
+        if (was.length != 7 || !was[1].equals(place(context).replace("|", ""))) return;
+        if (Math.abs(System.currentTimeMillis() - Long.parseLong(was[0])) > 3 * 60 * 60_000) return;
+        Hub.event(Native.INFO, was[2], Native.INFO_WEATHER, Double.parseDouble(was[3]), Double.parseDouble(was[4]),
+                Double.parseDouble(was[5]), Double.parseDouble(was[6]));
     }
 
     static String encode(String s) {

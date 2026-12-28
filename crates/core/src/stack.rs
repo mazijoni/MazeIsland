@@ -207,8 +207,6 @@ impl Island {
         for section in &self.order {
             self.section(*section, &mut parts);
         }
-        // Ones that were paused long ago always come last.
-        self.players(false, &mut parts);
         if parts.is_empty() {
             // Everything is turned off, but it was opened for something.
             parts.push(Part::Controls);
@@ -240,7 +238,11 @@ impl Island {
                 }
                 return;
             }
-            Section::Music => return self.players(true, parts),
+            Section::Music => {
+                // Ones that were paused long ago come after the others.
+                self.players(true, parts);
+                return self.players(false, parts);
+            }
             Section::Controls => {
                 if self.is(state::TORCH) {
                     parts.push(Part::Torch);

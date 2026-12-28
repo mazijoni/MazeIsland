@@ -54,6 +54,7 @@ public final class IslandService extends AccessibilityService {
         Apps.send(this);
         Notes.get(this).send();
         if (Hub.notify != null) Hub.notify.sendAll();
+        else NotifyService.reconnect(this);
     }
 
     void event(int kind, String text, double... nums) {
@@ -153,6 +154,11 @@ public final class IslandService extends AccessibilityService {
                 break;
             case Native.DO_WATCH:
                 if (facts != null) facts.watch(key == 1);
+                // Whatever got lost along the way is put right when someone looks.
+                if (key == 1) {
+                    phone.sendLock();
+                    NotifyService.reconnect(this);
+                }
                 break;
             case Native.DO_INFO_OPEN:
                 if (facts != null) facts.open(key);

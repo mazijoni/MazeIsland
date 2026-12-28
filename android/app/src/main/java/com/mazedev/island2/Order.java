@@ -3,6 +3,7 @@ package com.mazedev.island2;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
@@ -75,6 +76,19 @@ final class Order {
         }
     }
 
+    /** Why it isn't always there. 0 when it is. */
+    private int when(String key) {
+        switch (key) {
+            case "activities": return R.string.when_activities;
+            case "media": return Hub.notify == null ? R.string.when_no_access : R.string.when_media;
+            case "shortcuts": return Apps.chosen(a).isEmpty() ? R.string.when_shortcuts : 0;
+            case "notebook": return R.string.when_notes;
+            case "alarm": return R.string.when_alarm;
+            case "power": return R.string.when_power;
+            default: return 0;
+        }
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     private View row(String key) {
         String name = name(key);
@@ -86,7 +100,16 @@ final class Order {
         row.addView(Ui.icon(a, icon(key), Ui.ACCENT), p);
         TextView words = Ui.text(a, name, 17, Ui.INK);
         words.setSingleLine(true);
-        row.addView(words, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        LinearLayout text = new LinearLayout(a);
+        text.setOrientation(LinearLayout.VERTICAL);
+        text.addView(words);
+        if (when(key) != 0) {
+            TextView hint = Ui.text(a, a.getString(when(key)), 13, Ui.DIM);
+            hint.setSingleLine(true);
+            hint.setEllipsize(TextUtils.TruncateAt.END);
+            text.addView(hint);
+        }
+        row.addView(text, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         Switch on = Ui.toggle(a);
         on.setChecked(Prefs.get(a, key) != 0);
         on.setContentDescription(name);

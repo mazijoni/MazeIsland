@@ -86,6 +86,18 @@ public final class NotifyService extends NotificationListenerService {
         if (Hub.notify == this) Hub.notify = null;
     }
 
+    private static long asked;
+
+    /** Android doesn't always connect this again by itself, like after an update. Without it there's no music, timers or calls. */
+    static void reconnect(Context c) {
+        ComponentName me = new ComponentName(c, NotifyService.class);
+        long now = SystemClock.elapsedRealtime();
+        if (Hub.notify != null || asked != 0 && now - asked < 5000) return;
+        if (!c.getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(me)) return;
+        asked = now;
+        requestRebind(me);
+    }
+
     MediaWatcher media() {
         return media;
     }

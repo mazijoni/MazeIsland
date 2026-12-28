@@ -122,7 +122,14 @@
     <string name="page_order">Order</string>
     <string name="order_hint">Drag the blobs into the order you want</string>
     <string name="order_how">Drag to move, switch off to hide.</string>
-    <string name="order_more">Messages always come first, and music you paused a while ago comes last. Small blobs share a row when they\'re next to each other.</string>
+    <string name="order_more">Messages always come first. Small blobs share a row when they\'re next to each other.</string>
+    <string name="when_activities">While there is one</string>
+    <string name="when_media">While a player is open</string>
+    <string name="when_no_access">Needs notification access</string>
+    <string name="when_shortcuts">None chosen</string>
+    <string name="when_notes">Not on the lock screen</string>
+    <string name="when_alarm">When one is set</string>
+    <string name="when_power">While charging</string>
     <string name="order_reset">Back to the normal order</string>
     <string name="order_move">Move %s</string>
     <string name="order_activities">Timers and calls</string>
