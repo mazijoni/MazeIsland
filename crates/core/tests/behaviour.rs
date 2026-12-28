@@ -952,7 +952,7 @@ fn blur_follows_the_blobs_and_turns_off_with_android() {
     p.set(Set::style, 1.0);
     p.run(300.0);
     assert_eq!(blurred(&p), 0, "black needs none");
-    // The windows are made while the finger is still down, with the same numbers the blobs get afterwards.
+    // The windows are made while a tap waits for a second one, with the same numbers the blobs get afterwards.
     p.set(Set::style, 0.0);
     p.event(ev::CLOSE, "", &[]);
     p.run(1000.0);
@@ -974,9 +974,11 @@ fn blur_follows_the_blobs_and_turns_off_with_android() {
     };
     p.island.touch(p.now, DOWN, MID, PILL_Y);
     p.frame();
+    assert!(blurs(&p).is_empty(), "could still be a swipe");
+    p.island.touch(p.now, UP, MID, PILL_Y);
+    p.frame();
     let early = blurs(&p);
     assert!(early.len() > 1 && f32::from_bits(p.out[7] as u32) > 200.0);
-    p.island.touch(p.now, UP, MID, PILL_Y);
     p.run(1500.0);
     assert!(p.open());
     assert_eq!(blurs(&p), early, "no window has to change");

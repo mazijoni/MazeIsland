@@ -81,8 +81,10 @@ impl Touch {
         self.drag.is_some_and(|d| d.1 == hit)
     }
 
-    pub fn waiting(&self) -> bool {
-        self.tap.is_some()
+    /// On the way to opening the stack. `at_once`: a tap doesn't wait for a second one.
+    pub fn pulling(&self, at_once: bool) -> bool {
+        let finger = self.moved && !self.sideways || at_once && !self.moved;
+        self.tap.is_some() && !self.down || self.down && self.blob.is_none() && finger
     }
 
     pub fn wake(&self) -> f64 {

@@ -41,6 +41,9 @@ pub(crate) struct Blob {
     pub settled: bool,
     /// Where it rests, or rested before it started leaving.
     pub home: Rect,
+    /// What's being blurred while it moves in or out, and in which step.
+    area: Rect,
+    step: f32,
 }
 
 pub(crate) const GAP: f32 = 8.0;
@@ -67,6 +70,8 @@ impl Blob {
             leaving: false,
             settled: false,
             home: place,
+            area: place,
+            step: 0.0,
         }
     }
 
@@ -118,16 +123,20 @@ impl Blob {
             self.home = self.rest();
             self.settled |= !self.moving();
         }
+        let t = ((self.t.value - 20.0) / 80.0).clamp(0.0, 1.0);
+        let step = (t * 6.0).ceil() / 6.0;
+        if step != self.step {
+            (self.step, self.area) = (step, self.seen());
+        }
     }
 
     /// What Android should blur, and how strongly (0..1). Changing that is work for the phone and eight blobs arrive at
-    /// once, so on the way in and out it stays where it is and only gets stronger or weaker in a few steps.
+    /// once, so on the way in and out it follows in a few steps rather than on every frame.
     pub fn blur(&self) -> (Rect, f32) {
         if self.settled {
             return (self.seen(), 1.0);
         }
-        let t = ((self.t.value - 20.0) / 80.0).clamp(0.0, 1.0);
-        (self.home, (t * 6.0).ceil() / 6.0)
+        (self.area, self.step)
     }
 }
 
@@ -304,10 +313,12 @@ impl Island {
         }
     }
 
-    /// A finger is on the small island, so the stack is probably about to open. Making windows takes longer than a frame,
+    /// The stack is probably about to open: a tap is waiting for a second one, or a finger is pulling down. Making windows takes longer than a frame,
     /// so they're made now, still invisible. Returns how far down the stack will reach.
     pub(crate) fn warm_up(&mut self) -> Option<f32> {
-        let touched = self.touch.down && self.touch.blob.is_none() || self.touch.waiting();
+        let touched = self
+            .touch
+            .pulling(self.settings.get(Set::double_tap) == 0.0);
         if !touched || self.open || !self.blobs.is_empty() || !self.visible() {
             return None;
         }
