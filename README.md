@@ -4,7 +4,7 @@ An island around your Android phone's camera that opens into separate see-throug
 This branch shares no code with the Kotlin version on `main`.
 
 ![Open: music, quick controls, shortcuts, facts and notes, each in a blob of its own](docs/open.jpg)
-![On a white screen, a timer with music, and the side bar](docs/more.jpg)
+![Closed with a song, and the side bar](docs/more.jpg)
 ![The low battery warning](docs/battery.jpg)
 ![The Spotify widget on the home screen](docs/widget.jpg)
 
@@ -42,10 +42,10 @@ The Kotlin app was its released build 44, which is a debug build; part of the ga
 |---|---|---|
 | Download | 4.5 MB | 13.1 MB |
 | Memory, nothing showing | 19 MB | 60 MB |
-| Memory, song playing | 22 MB | 63 MB |
-| CPU, nothing showing | 0.03% of a core | 0.10% |
-| CPU, song playing | 2.6% of a core | 5.9% |
-| CPU to open and close it | 900 ms | 963 ms |
+| Memory, song playing | 20 MB | 63 MB |
+| CPU, nothing showing | 0.07% of a core | 0.10% |
+| CPU, song playing | 4.2% of a core | 7.3% |
+| CPU to open and close it | 933 ms | 1213 ms |
 
 An emulator draws without a graphics chip, so the CPU numbers on a phone are lower. Compare the columns, not the values.
 
