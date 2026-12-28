@@ -1,0 +1,632 @@
+--------- beginning of main
+12-28 17:56:17.166 13051 13058 W mazedev.island2: Cleared Reference was only reachable from finalizer (only reported once)
+12-28 17:56:28.529 13229 13229 W dumpsys : Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: gfxinfo
+12-28 17:56:28.571  3890  3985 W BugleSpam: trimming memory: closing msg model.
+12-28 17:56:28.572  3890  3985 W Bugle   : TextClassifierLibManagerImpl: Reclaiming memory at level: 40
+12-28 17:56:28.580  3890  4034 E TraceManagerImpl: Trace BuglePhoneApplicationBase#attatchBaseContext timed out after 1421192 ms. Complete trace: # elsz@98e53fb4
+12-28 17:56:28.580  3890  4034 E TraceManagerImpl: eltg: 
+12-28 17:56:28.580  3890  4034 E TraceManagerImpl: 	at tk_trace.ExecutionState::runAfterCommit(Started After:14)
+12-28 17:56:28.580  3890  4034 E TraceManagerImpl: 	at tk_trace.WorkQueueWorkerImpl#handleResultInner(Started After:14)
+12-28 17:56:28.580  3890  4034 E TraceManagerImpl: 	at tk_trace.WorkQueueWorkerImpl.startWork(Started After:14)
+12-28 17:56:28.580  3890  4034 E TraceManagerImpl: 	at tk_trace.WorkQueueBatchingImpl#schedulingDeferred(Started After:14)
+12-28 17:56:28.580  3890  4034 E TraceManagerImpl: 	at tk_trace.WorkQueueBatchingImpl#queueWorkItems(Started After:14)
+12-28 17:56:28.580  3890  4034 E TraceManagerImpl: 	at tk_trace.WorkQueueBatchingImpl#queueWorkItem(Started After:14)
+12-28 17:56:28.580  3890  4034 E TraceManagerImpl: 	at tk_trace.PhenotypeHelper#onBuglePhenotypeChanged(Started After:14)
+12-28 17:56:28.580  3890  4034 E TraceManagerImpl: 	at tk_trace.PhenotypeHelper#registerPhenotype(Started After:1)
+12-28 17:56:28.580  3890  4034 E TraceManagerImpl: 	at tk_trace.PhoneAsyncAppCreateStartupTask(Started After:0)
+12-28 17:56:28.580  3890  4034 E TraceManagerImpl: 	at tk_trace.StartupHandlerImpl#onApplicationCreatedInternal(Started After:0)
+12-28 17:56:28.580  3890  4034 E TraceManagerImpl: 	at tk_trace.StartupHandlerImpl#onApplicationCreated(Started After:0)
+12-28 17:56:28.580  3890  4034 E TraceManagerImpl: 	at tk_trace.Application.onCreate(Started After:0)
+12-28 17:56:28.580  3890  4034 E TraceManagerImpl: 	at tk_trace.Application creation(Started After:0)
+12-28 17:56:28.580  3890  4034 E TraceManagerImpl: 	at tk_trace.BuglePhoneApplicationBase#attatchBaseContext(Started After:0)
+12-28 17:56:28.580  3890  4034 E TraceManagerImpl: Trace WorkQueueWorkerShim#startWork timed out after 1415572 ms. Complete trace: # elsz@8f394da5
+12-28 17:56:28.580  3890  4034 E TraceManagerImpl: eltg: 
+12-28 17:56:28.580  3890  4034 E TraceManagerImpl: 	at tk_trace.DatabaseWrapperImpl.inTransactionDeferredRunnableList(Started After:4)
+12-28 17:56:28.580  3890  4034 E TraceManagerImpl: 	at tk_trace.WorkQueueWorkerImpl.startWork(Started After:4)
+12-28 17:56:28.580  3890  4034 E TraceManagerImpl: 	at tk_trace.WorkQueueWorkerShim#startWork(Started After:0)
+12-28 17:56:28.581  3890  4035 E TraceManagerImpl: Trace StartupHandlerImpl App Interactive Delay Timer Fired timed out after 1405286 ms. Complete trace: # elsz@e8870864
+12-28 17:56:28.581  3890  4035 E TraceManagerImpl: eltg: 
+12-28 17:56:28.581  3890  4035 E TraceManagerImpl: 	at tk_trace.GenericWorkerQueueAction(Started After:6)
+12-28 17:56:28.581  3890  4035 E TraceManagerImpl: 	at tk_trace.BackgroundResponseRunnable#processBackgroundWorkResponse(Started After:6)
+12-28 17:56:28.581  3890  4035 E TraceManagerImpl: 	at tk_trace.BackgroundWorkerRunnable#runImpl(Started After:6)
+12-28 17:56:28.581  3890  4035 E TraceManagerImpl: 	at tk_trace.ExecuteActionRunnable#runImpl(Started After:6)
+12-28 17:56:28.581  3890  4035 E TraceManagerImpl: 	at tk_trace.GwqWorkerStartupTask(Started After:0)
+12-28 17:56:28.581  3890  4035 E TraceManagerImpl: 	at tk_trace.StartupHandlerImpl#onAppInteractiveInternal(Started After:0)
+12-28 17:56:28.581  3890  4035 E TraceManagerImpl: 	at tk_trace.StartupHandlerImpl App Interactive Delay Timer Fired(Started After:0)
+12-28 17:56:28.586 13233 13233 W dumpsys : Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: meminfo
+--------- beginning of system
+12-28 17:56:28.639   667  2363 W ActivityTaskManager: callingPackage for (uid=2000, pid=13239) has no WPC
+12-28 17:56:28.640   667  2363 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_OVERRIDE
+12-28 17:56:28.640   667  2363 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_FULLSCREEN_OVERRIDE
+12-28 17:56:28.640   667  2363 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_RESIZEABLE_ACTIVITY_OVERRIDES
+12-28 17:56:28.641   667  2363 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_MIN_ASPECT_RATIO_OVERRIDE
+12-28 17:56:28.643   667  2363 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_ORIENTATION_OVERRIDE
+12-28 17:56:28.646  1393  1393 W SplitSelectStateCtor: Missing session instanceIds
+12-28 17:56:28.648 12223 12246 W HWUI    : Image decoding logging dropped!
+12-28 17:56:28.649   667  1211 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ENABLE_FAKE_FOCUS
+12-28 17:56:28.652   667   695 W ProcessStats: Tracking association SourceState{8397ca8 system/1000 BFgs #8256} whose proc state 4 is better than process ProcessState{33721c9 com.google.android.ext.services/10204 pkg=com.google.android.ext.services} proc state 15 (27 skipped)
+12-28 17:56:28.684  5671  5693 W HWUI    : Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-28 17:56:28.701 13051 13051 W HWUI    : Image decoding logging dropped!
+12-28 17:56:29.027   667  2379 W WindowManager: Failed looking up window session=Session{dae81e7 12223:u0a10185} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6410 com.android.server.wm.WindowManagerService.relayoutWindow:2379 com.android.server.wm.Session.relayout:283 
+12-28 17:56:29.028   667  1986 W WindowManager: Cannot find window which accessibility connection is added to
+12-28 17:56:29.028   667  1986 W WindowManager: Failed looking up window session=Session{dae81e7 12223:u0a10185} callers=com.android.server.wm.WindowManagerService.removeClientToken:2135 com.android.server.wm.Session.remove:270 android.view.IWindowSession$Stub.onTransact:696 
+12-28 17:56:29.048   667  1986 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.android.apps.nexuslauncher and userId: 0
+12-28 17:56:32.148   667  3326 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-28 17:56:32.740 13251 13251 W screencap: Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: SurfaceFlingerAIDL
+12-28 17:56:32.740 13251 13251 W BpBinder: Linking to death on android.gui.ISurfaceComposer but there are no threads (yet?) listening to incoming transactions. See ProcessState::startThreadPool and ProcessState::setThreadPoolMaxThreadCount. Generally you should setup the binder threadpool before other initialization steps.
+12-28 17:56:32.741 13251 13251 W ProcessState: Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-28 17:56:32.743   543   573 E HwcComposer: getLuts failed Status(-8, EX_SERVICE_SPECIFIC): '8: '
+12-28 17:56:32.743   543   573 E HWComposer: getLuts: getLuts failed for display 4619827259835644672: UNSUPPORTED (8)
+12-28 17:56:33.872 13257 13257 W dumpsys : Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: gfxinfo
+--------- beginning of kernel
+12-28 17:56:38.891     0     0 W healthd : battery l=100 v=5000 t=25.0 h=2 st=2 c=900000 fc=3000000 cc=10 chg=a
+12-28 17:57:03.953 13265 13265 W dumpsys : Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: gfxinfo
+12-28 17:57:03.972  3892  3892 W TimedProcessReaper: Memory state is: 400
+12-28 17:57:03.972  3892  3892 W TimedProcessReaper: Killing process to refresh configuration
+12-28 17:57:04.012  3890  3985 W BugleSpam: trimming memory: closing msg model.
+12-28 17:57:04.013  3890  3985 W Bugle   : TextClassifierLibManagerImpl: Reclaiming memory at level: 40
+12-28 17:57:04.038 13273 13273 W dumpsys : Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: meminfo
+12-28 17:57:12.323 12223 12238 W Looper  : Slow delivery took 33ms wmshell.main app=com.android.systemui main=false group=FOREGROUND h=android.os.Handler c=com.android.wm.shell.windowdecor.CaptionWindowDecorViewModel$1$$ExternalSyntheticLambda0@d4bff3 m=0
+12-28 17:57:12.509 12223 12238 W Looper  : Drained
+12-28 17:57:26.706   667  2161 W ActivityTaskManager: callingPackage for (uid=2000, pid=13482) has no WPC
+12-28 17:57:26.707   667  2161 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_OVERRIDE
+12-28 17:57:26.707   667  2161 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_FULLSCREEN_OVERRIDE
+12-28 17:57:26.707   667  2161 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_RESIZEABLE_ACTIVITY_OVERRIDES
+12-28 17:57:26.707   667  2161 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_MIN_ASPECT_RATIO_OVERRIDE
+12-28 17:57:26.710   667  2161 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_ORIENTATION_OVERRIDE
+12-28 17:57:26.728 12223 12246 W HWUI    : Image decoding logging dropped!
+12-28 17:57:26.771   611   660 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.771   611   660 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.776  1393  1393 W SplitSelectStateCtor: Missing session instanceIds
+12-28 17:57:26.783   667  2161 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ENABLE_FAKE_FOCUS
+12-28 17:57:26.783   667  2161 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.822   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.831   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.832   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.832   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:26.833   667   695 W ProcessStats: Tracking association SourceState{8397ca8 system/1000 BFgs #8273} whose proc state 4 is better than process ProcessState{33721c9 com.google.android.ext.services/10204 pkg=com.google.android.ext.services} proc state 15 (2 skipped)
+12-28 17:57:26.868 12223 12238 W Looper  : Slow dispatch took 37ms wmshell.main app=com.android.systemui main=false group=TOP_APP h=android.os.Handler c=android.media.session.MediaSessionManager$SessionsChangedWrapper$1$$ExternalSyntheticLambda0@126c9c2 m=0
+12-28 17:57:26.869  5671  5671 W HWUI    : Image decoding logging dropped!
+12-28 17:57:26.869  5671  5671 W HWUI    : Image decoding logging dropped!
+12-28 17:57:26.885  5671  5671 W HWUI    : Image decoding logging dropped!
+12-28 17:57:26.900  5671  5693 W HWUI    : Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-28 17:57:26.990 12223 12238 W Looper  : Slow dispatch took 36ms wmshell.main app=com.android.systemui main=false group=TOP_APP h=android.os.Handler c=com.android.wm.shell.transition.Transitions$TransitionPlayerImpl$$ExternalSyntheticLambda0@5a93a2f m=0
+12-28 17:57:27.016   611   660 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:27.016   611   660 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:27.046   667  1989 W WindowManager: Failed looking up window session=Session{dae81e7 12223:u0a10185} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6410 com.android.server.wm.WindowManagerService.relayoutWindow:2379 com.android.server.wm.Session.relayout:283 
+12-28 17:57:27.047   667  1989 W WindowManager: Cannot find window which accessibility connection is added to
+12-28 17:57:27.047   667  1989 W WindowManager: Failed looking up window session=Session{dae81e7 12223:u0a10185} callers=com.android.server.wm.WindowManagerService.removeClientToken:2135 com.android.server.wm.Session.remove:270 android.view.IWindowSession$Stub.onTransact:696 
+12-28 17:57:27.102   667  1405 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.android.apps.nexuslauncher and userId: 0
+12-28 17:57:27.217 13051 13051 W HWUI    : Image decoding logging dropped!
+12-28 17:57:27.219 13051 13051 W HWUI    : Image decoding logging dropped!
+12-28 17:57:28.319   611   660 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.319   611   660 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.321 12223 12223 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-28 17:57:28.323 13051 13051 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=false callback=android.view.ViewRootImpl$$ExternalSyntheticLambda13@d2ce236
+12-28 17:57:28.326   667  1405 W WindowManager: Failed looking up window session=Session{c9a0082 13051:u0a10216} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6410 com.android.server.wm.Session.setOnBackInvokedCallbackInfo:1002 android.view.IWindowSession$Stub.onTransact:1156 
+12-28 17:57:28.327   667   667 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-28 17:57:28.327   667  1989 W WindowManager: Cannot find window which accessibility connection is added to
+12-28 17:57:28.327   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.327   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.327   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.327   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.327   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.327   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.327   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.327   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.328   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.329   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.329   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.329   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.332 12223 12223 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-28 17:57:28.333   667  1989 W WindowManager: Failed looking up window session=Session{c9a0082 13051:u0a10216} callers=com.android.server.wm.WindowManagerService.removeClientToken:2135 com.android.server.wm.Session.remove:270 android.view.IWindowSession$Stub.onTransact:696 
+12-28 17:57:28.333 13051 13051 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=false callback=android.view.ViewRootImpl$$ExternalSyntheticLambda13@6b39462
+12-28 17:57:28.333   667  1989 W WindowManager: Failed looking up window session=Session{c9a0082 13051:u0a10216} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6410 com.android.server.wm.Session.setOnBackInvokedCallbackInfo:1002 android.view.IWindowSession$Stub.onTransact:1156 
+12-28 17:57:28.333   667  2161 W WindowManager: Cannot find window which accessibility connection is added to
+12-28 17:57:28.335   667  2161 W WindowManager: Failed looking up window session=Session{c9a0082 13051:u0a10216} callers=com.android.server.wm.WindowManagerService.removeClientToken:2135 com.android.server.wm.Session.remove:270 android.view.IWindowSession$Stub.onTransact:696 
+12-28 17:57:28.335 13051 13051 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=false callback=android.view.ViewRootImpl$$ExternalSyntheticLambda13@887e53
+12-28 17:57:28.335   667  1211 W WindowManager: Cannot find window which accessibility connection is added to
+12-28 17:57:28.335   667  1989 W WindowManager: Failed looking up window session=Session{c9a0082 13051:u0a10216} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6410 com.android.server.wm.Session.setOnBackInvokedCallbackInfo:1002 android.view.IWindowSession$Stub.onTransact:1156 
+12-28 17:57:28.336   667  1989 W WindowManager: Failed looking up window session=Session{c9a0082 13051:u0a10216} callers=com.android.server.wm.WindowManagerService.removeClientToken:2135 com.android.server.wm.Session.remove:270 android.view.IWindowSession$Stub.onTransact:696 
+12-28 17:57:28.336 13051 13051 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=false callback=android.view.ViewRootImpl$$ExternalSyntheticLambda13@2243045
+12-28 17:57:28.336   667  2161 W WindowManager: Failed looking up window session=Session{c9a0082 13051:u0a10216} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6410 com.android.server.wm.Session.setOnBackInvokedCallbackInfo:1002 android.view.IWindowSession$Stub.onTransact:1156 
+12-28 17:57:28.336   667  2379 W WindowManager: Cannot find window which accessibility connection is added to
+12-28 17:57:28.337   667  2379 W WindowManager: Failed looking up window session=Session{c9a0082 13051:u0a10216} callers=com.android.server.wm.WindowManagerService.removeClientToken:2135 com.android.server.wm.Session.remove:270 android.view.IWindowSession$Stub.onTransact:696 
+12-28 17:57:28.337 13051 13051 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=false callback=android.view.ViewRootImpl$$ExternalSyntheticLambda13@427f66
+12-28 17:57:28.337   667  2161 W WindowManager: Failed looking up window session=Session{c9a0082 13051:u0a10216} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6410 com.android.server.wm.Session.setOnBackInvokedCallbackInfo:1002 android.view.IWindowSession$Stub.onTransact:1156 
+12-28 17:57:28.337   667  1989 W WindowManager: Cannot find window which accessibility connection is added to
+12-28 17:57:28.338   667  1989 W WindowManager: Failed looking up window session=Session{c9a0082 13051:u0a10216} callers=com.android.server.wm.WindowManagerService.removeClientToken:2135 com.android.server.wm.Session.remove:270 android.view.IWindowSession$Stub.onTransact:696 
+12-28 17:57:28.338 13051 13051 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=false callback=android.view.ViewRootImpl$$ExternalSyntheticLambda13@27da243
+12-28 17:57:28.338   667  1989 W WindowManager: Failed looking up window session=Session{c9a0082 13051:u0a10216} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6410 com.android.server.wm.Session.setOnBackInvokedCallbackInfo:1002 android.view.IWindowSession$Stub.onTransact:1156 
+12-28 17:57:28.338   667  2161 W WindowManager: Cannot find window which accessibility connection is added to
+12-28 17:57:28.342   667  2161 W WindowManager: Failed looking up window session=Session{c9a0082 13051:u0a10216} callers=com.android.server.wm.WindowManagerService.removeClientToken:2135 com.android.server.wm.Session.remove:270 android.view.IWindowSession$Stub.onTransact:696 
+12-28 17:57:28.342 13051 13051 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=false callback=android.view.ViewRootImpl$$ExternalSyntheticLambda13@f9c474a
+12-28 17:57:28.342   667  2379 W WindowManager: Failed looking up window session=Session{c9a0082 13051:u0a10216} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6410 com.android.server.wm.Session.setOnBackInvokedCallbackInfo:1002 android.view.IWindowSession$Stub.onTransact:1156 
+12-28 17:57:28.342   667  1989 W WindowManager: Cannot find window which accessibility connection is added to
+12-28 17:57:28.347   667  1989 W WindowManager: Failed looking up window session=Session{c9a0082 13051:u0a10216} callers=com.android.server.wm.WindowManagerService.removeClientToken:2135 com.android.server.wm.Session.remove:270 android.view.IWindowSession$Stub.onTransact:696 
+12-28 17:57:28.347 13051 13051 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=false callback=android.view.ViewRootImpl$$ExternalSyntheticLambda13@d7e6397
+12-28 17:57:28.347   667  2379 W WindowManager: Failed looking up window session=Session{c9a0082 13051:u0a10216} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6410 com.android.server.wm.Session.setOnBackInvokedCallbackInfo:1002 android.view.IWindowSession$Stub.onTransact:1156 
+12-28 17:57:28.348   667  2161 W WindowManager: Cannot find window which accessibility connection is added to
+12-28 17:57:28.352   667  2161 W WindowManager: Failed looking up window session=Session{c9a0082 13051:u0a10216} callers=com.android.server.wm.WindowManagerService.removeClientToken:2135 com.android.server.wm.Session.remove:270 android.view.IWindowSession$Stub.onTransact:696 
+12-28 17:57:28.355 13051 13051 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=false callback=android.view.ViewRootImpl$$ExternalSyntheticLambda13@fc1c9f0
+12-28 17:57:28.355   667  1989 W WindowManager: Failed looking up window session=Session{c9a0082 13051:u0a10216} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6410 com.android.server.wm.Session.setOnBackInvokedCallbackInfo:1002 android.view.IWindowSession$Stub.onTransact:1156 
+12-28 17:57:28.361   667  1211 W WindowManager: Cannot find window which accessibility connection is added to
+12-28 17:57:28.373   543   543 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.374   543   543 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:28.399   667   695 W ActivityManager: setHasOverlayUi called on unknown pid: 13051
+12-28 17:57:28.400   667  1197 W WindowManager: Cannot find window which accessibility connection is added to
+12-28 17:57:28.400   667  1197 W WindowManager: Cannot find window which accessibility connection is added to
+12-28 17:57:28.401   667  1197 W WindowManager: Cannot find window which accessibility connection is added to
+12-28 17:57:28.401   667  1197 W WindowManager: Cannot find window which accessibility connection is added to
+12-28 17:57:28.401   667  2350 W WindowManager: Cannot find window which accessibility connection is added to
+12-28 17:57:28.401   667  1294 W WindowManager: Cannot find window which accessibility connection is added to
+12-28 17:57:28.401   667  1217 W WindowManager: Cannot find window which accessibility connection is added to
+12-28 17:57:28.552 12223 12223 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-28 17:57:30.398   667  2380 W ActivityTaskManager: callingPackage for (uid=2000, pid=13504) has no WPC
+12-28 17:57:30.398   667  2380 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_OVERRIDE
+12-28 17:57:30.398   667  2380 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_FULLSCREEN_OVERRIDE
+12-28 17:57:30.398   667  2380 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_RESIZEABLE_ACTIVITY_OVERRIDES
+12-28 17:57:30.399   667  2380 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_MIN_ASPECT_RATIO_OVERRIDE
+12-28 17:57:30.400   667  2380 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_ORIENTATION_OVERRIDE
+12-28 17:57:30.403  1393  1393 W SplitSelectStateCtor: Missing session instanceIds
+12-28 17:57:30.404   667  2377 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ENABLE_FAKE_FOCUS
+12-28 17:57:30.405 12223 12246 W HWUI    : Image decoding logging dropped!
+12-28 17:57:30.439   611   660 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:30.439   611   660 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:30.486  5671  5693 W HWUI    : Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-28 17:57:30.621   667  2377 W WindowManager: Failed looking up window session=Session{dae81e7 12223:u0a10185} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6410 com.android.server.wm.WindowManagerService.relayoutWindow:2379 com.android.server.wm.Session.relayout:283 
+12-28 17:57:30.638   667   758 W WindowManager: Failed looking up window session=Session{dae81e7 12223:u0a10185} callers=com.android.server.wm.WindowManagerService.removeClientToken:2135 com.android.server.wm.Session.remove:270 android.view.IWindowSession$Stub.onTransact:696 
+12-28 17:57:30.669   611   660 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:30.670   611   660 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:30.683   667  2380 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.android.apps.nexuslauncher and userId: 0
+12-28 17:57:31.777   667  3326 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-28 17:57:31.971   667   693 W ActivityTaskManager: callingPackage for (uid=-1, pid=0) has no WPC
+12-28 17:57:31.972   667   693 W ActivityStartInterceptor: Starting home with component specified, uid=0
+12-28 17:57:31.973   667   693 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_OVERRIDE
+12-28 17:57:31.973   667   693 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_FULLSCREEN_OVERRIDE
+12-28 17:57:31.973   667   693 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_RESIZEABLE_ACTIVITY_OVERRIDES
+12-28 17:57:31.973   667   693 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_MIN_ASPECT_RATIO_OVERRIDE
+12-28 17:57:31.976  1393  1393 W SplitSelectStateCtor: Missing session instanceIds
+12-28 17:57:31.997 12223 12223 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-28 17:57:32.000   667   667 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-28 17:57:32.000   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.000   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.000   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.000   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.000   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.000   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.000   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.000   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.000   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.000   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.000   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.000   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.000   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.000   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.001   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.001   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.001   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.001   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.001   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.002   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.002   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.002   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.012 12223 12223 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-28 17:57:32.051 12223 12223 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-28 17:57:32.086 13520 13520 W .mazedev.island: Unexpected CPU variant for x86: x86_64.
+12-28 17:57:32.086 13520 13520 W .mazedev.island: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, goldmont-without-sha-xsaves, tremont, kabylake, alderlake, default
+12-28 17:57:32.349 12223 12223 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-28 17:57:32.408 13520 13545 E ashmem  : Pinning is deprecated since Android Q. Please use trim or other methods.
+12-28 17:57:32.427   667   667 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-28 17:57:32.427   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.427   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.427   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.427   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.427   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.428   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.428   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.428   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.428   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.428   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.428   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.428   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.428   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.428   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.428   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.428   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.428   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.428   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.428   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.428   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.428   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.428   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.428   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.428   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.429   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.429   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.429   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.429   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.429   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.429   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.429   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.429   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.429   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.444 12223 12223 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-28 17:57:32.455   667   758 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-28 17:57:32.455   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.456   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.456   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.456   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.456   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.456   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.456   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.456   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.456   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.456   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.456   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.456   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.456   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.456   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.456   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.456   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.456   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.456   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.456   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.456   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.456   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.456   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:32.500 13520 13520 W HWUI    : Unknown dataspace 0
+12-28 17:57:32.847 13520 13520 W .mazedev.island: Method boolean androidx.compose.runtime.snapshots.SnapshotStateList.conditionalUpdate(boolean, kotlin.jvm.functions.Function1) failed lock verification and will run slower.
+12-28 17:57:32.847 13520 13520 W .mazedev.island: Common causes for lock verification issues are non-optimized dex code
+12-28 17:57:32.847 13520 13520 W .mazedev.island: and incorrect proguard optimizations.
+12-28 17:57:32.847 13520 13520 W .mazedev.island: Method boolean androidx.compose.runtime.snapshots.SnapshotStateList.conditionalUpdate$default(androidx.compose.runtime.snapshots.SnapshotStateList, boolean, kotlin.jvm.functions.Function1, int, java.lang.Object) failed lock verification and will run slower.
+12-28 17:57:32.847 13520 13520 W .mazedev.island: Method java.lang.Object androidx.compose.runtime.snapshots.SnapshotStateList.mutate(kotlin.jvm.functions.Function1) failed lock verification and will run slower.
+12-28 17:57:32.847 13520 13520 W .mazedev.island: Method void androidx.compose.runtime.snapshots.SnapshotStateList.update(boolean, kotlin.jvm.functions.Function1) failed lock verification and will run slower.
+12-28 17:57:32.847 13520 13520 W .mazedev.island: Method void androidx.compose.runtime.snapshots.SnapshotStateList.update$default(androidx.compose.runtime.snapshots.SnapshotStateList, boolean, kotlin.jvm.functions.Function1, int, java.lang.Object) failed lock verification and will run slower.
+12-28 17:57:32.867   543   922 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10218 pid=0
+12-28 17:57:32.867   543   573 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10218 pid=13520
+12-28 17:57:32.867   543   922 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10218 pid=0
+12-28 17:57:32.867   543   573 W ServiceManagerCppClient: Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10218 pid=13520
+12-28 17:57:32.868   543   922 W ServiceManagerCppClient: Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10218 pid=0
+12-28 17:57:32.933 13520 13551 W HWUI    : Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-28 17:57:33.188   667  2377 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10218 pid=0
+12-28 17:57:33.188   667  2377 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10218 pid=0
+12-28 17:57:33.188   667  2377 W ServiceManagerCppClient: Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10218 pid=0
+12-28 17:57:33.452  1267  1267 E SmsApplication: com.google.android.apps.messaging lost android:read_cell_broadcasts:  (fixing)
+12-28 17:57:33.452   667   758 W AppOpService: Ignored setUidMode call for runtime permission app op: uid = 10145, code = READ_CELL_BROADCASTS, mode = allow, callingUid = 1001, oldMode = allow
+12-28 17:57:33.456   667   758 W AppOpService: Ignored setUidMode call for runtime permission app op: uid = 1001, code = READ_SMS, mode = allow, callingUid = 1001, oldMode = allow
+12-28 17:57:33.456   667   758 W AppOpService: Ignored setUidMode call for runtime permission app op: uid = 1001, code = RECEIVE_SMS, mode = allow, callingUid = 1001, oldMode = allow
+12-28 17:57:33.456   667   758 W AppOpService: Ignored setUidMode call for runtime permission app op: uid = 1001, code = RECEIVE_WAP_PUSH, mode = allow, callingUid = 1001, oldMode = allow
+12-28 17:57:33.456   667   758 W AppOpService: Ignored setUidMode call for runtime permission app op: uid = 1001, code = SEND_SMS, mode = allow, callingUid = 1001, oldMode = allow
+12-28 17:57:33.456   667   758 W AppOpService: Ignored setUidMode call for runtime permission app op: uid = 1001, code = READ_CELL_BROADCASTS, mode = allow, callingUid = 1001, oldMode = allow
+12-28 17:57:33.459   667  1220 W SignedPackage: Package doesn't have required signing certificate: com.google.android.retaildemo
+12-28 17:57:33.459   667  1220 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms.supervision, role: android.app.role.SYSTEM_SUPERVISION
+12-28 17:57:33.461   667  1220 W SignedPackage: Package doesn't have required signing certificate: com.google.android.apps.work.clouddpc
+12-28 17:57:33.486  1393  3871 W HWUI    : Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-28 17:57:33.492   667   806 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-28 17:57:33.495  1267  1267 E SmsApplication: com.google.android.apps.messaging lost android:read_cell_broadcasts:  (fixing)
+12-28 17:57:33.495   667   997 W AppOpService: Ignored setUidMode call for runtime permission app op: uid = 10145, code = READ_CELL_BROADCASTS, mode = allow, callingUid = 1001, oldMode = allow
+12-28 17:57:33.495   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:33.496   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:33.496   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:33.496   667  1220 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms, role: android.app.role.WALLET
+12-28 17:57:33.496   667  2377 W AppOpService: Ignored setUidMode call for runtime permission app op: uid = 1001, code = READ_SMS, mode = allow, callingUid = 1001, oldMode = allow
+12-28 17:57:33.497   667  2377 W AppOpService: Ignored setUidMode call for runtime permission app op: uid = 1001, code = RECEIVE_SMS, mode = allow, callingUid = 1001, oldMode = allow
+12-28 17:57:33.497   667  2377 W AppOpService: Ignored setUidMode call for runtime permission app op: uid = 1001, code = RECEIVE_WAP_PUSH, mode = allow, callingUid = 1001, oldMode = allow
+12-28 17:57:33.497   667  2377 W AppOpService: Ignored setUidMode call for runtime permission app op: uid = 1001, code = SEND_SMS, mode = allow, callingUid = 1001, oldMode = allow
+12-28 17:57:33.497   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:33.497   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:33.497   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:33.497   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:33.497   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:33.497   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:33.497   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:33.498   667   758 W AppOpService: Ignored setUidMode call for runtime permission app op: uid = 1001, code = READ_CELL_BROADCASTS, mode = allow, callingUid = 1001, oldMode = allow
+12-28 17:57:33.502  1393  1424 W HWUI    : Image decoding logging dropped!
+12-28 17:57:33.503   667  1220 W SignedPackage: Cannot get ApplicationInfo for package: com.google.android.devicelockcontroller
+12-28 17:57:33.508   667  2377 W ParceledListSlice: Element #26 is 19748 bytes.
+12-28 17:57:33.508   667  2377 W ParceledListSlice: Element #27 is 19784 bytes.
+12-28 17:57:33.508   667  2377 W ParceledListSlice: Element #28 is 19624 bytes.
+12-28 17:57:33.508   667  2377 W ParceledListSlice: Element #29 is 19712 bytes.
+12-28 17:57:33.508   667  2377 W ParceledListSlice: Element #30 is 19648 bytes.
+12-28 17:57:33.512  1393  1424 W HWUI    : Image decoding logging dropped!
+12-28 17:57:33.515  1393  1424 W HWUI    : Image decoding logging dropped!
+12-28 17:57:33.518  1393  1424 W HWUI    : Image decoding logging dropped!
+12-28 17:57:33.520  1393  1424 W HWUI    : Image decoding logging dropped!
+12-28 17:57:33.527  1393  1424 W HWUI    : Image decoding logging dropped!
+12-28 17:57:33.529  1393  1424 W HWUI    : Image decoding logging dropped!
+12-28 17:57:33.541  1393  1424 W HWUI    : Image decoding logging dropped!
+12-28 17:57:33.550  1393  1424 W HWUI    : Image decoding logging dropped!
+12-28 17:57:38.321   667   700 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:38.321   667   700 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:38.329   667   700 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:38.551   667   700 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:38.891     0     0 W healthd : battery l=100 v=5000 t=25.0 h=2 st=2 c=900000 fc=3000000 cc=10 chg=a
+12-28 17:57:42.013   667   700 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:42.013   667   700 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:42.013   667   700 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:42.048   667   700 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:57:42.170 13567 13567 W dumpsys : Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: gfxinfo
+12-28 17:57:42.206  3890  3985 W BugleSpam: trimming memory: closing msg model.
+12-28 17:57:42.207  3890  3985 W Bugle   : TextClassifierLibManagerImpl: Reclaiming memory at level: 40
+12-28 17:57:42.208  3890  3985 W BugleSpam: trimming memory: closing msg model.
+12-28 17:57:42.209  3890  3985 W Bugle   : TextClassifierLibManagerImpl: Reclaiming memory at level: 40
+12-28 17:57:42.211  2899  2913 W oid.photopicker: Reducing the number of considered missed Gc histogram windows from 148 to 100
+12-28 17:57:42.223  3242  3247 W .android.chrome: Cleared Reference was only reachable from finalizer (only reported once)
+12-28 17:57:43.483  1726  1726 W TimedProcessReaper: Memory state is: 125
+12-28 17:58:12.250 13617 13617 W dumpsys : Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: gfxinfo
+12-28 17:58:12.282  3890  3985 W BugleSpam: trimming memory: closing msg model.
+12-28 17:58:12.282  3890  3985 W Bugle   : TextClassifierLibManagerImpl: Reclaiming memory at level: 40
+12-28 17:58:12.294 13622 13622 W dumpsys : Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: meminfo
+12-28 17:58:12.365   667  1211 W ActivityTaskManager: callingPackage for (uid=2000, pid=13631) has no WPC
+12-28 17:58:12.366   667  1211 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_OVERRIDE
+12-28 17:58:12.366   667  1211 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_FULLSCREEN_OVERRIDE
+12-28 17:58:12.366   667  1211 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_RESIZEABLE_ACTIVITY_OVERRIDES
+12-28 17:58:12.367   667  1211 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_MIN_ASPECT_RATIO_OVERRIDE
+12-28 17:58:12.368   667  1211 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_ORIENTATION_OVERRIDE
+12-28 17:58:12.371  1393  1393 W SplitSelectStateCtor: Missing session instanceIds
+12-28 17:58:12.374 12223 12246 W HWUI    : Image decoding logging dropped!
+12-28 17:58:12.375   667  2377 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ENABLE_FAKE_FOCUS
+12-28 17:58:12.388   667   695 W ProcessStats: Tracking association SourceState{8397ca8 system/1000 BFgs #8317} whose proc state 4 is better than process ProcessState{33721c9 com.google.android.ext.services/10204 pkg=com.google.android.ext.services} proc state 15 (9 skipped)
+12-28 17:58:12.437  5671  5693 W HWUI    : Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-28 17:58:12.546   667  1211 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.android.apps.nexuslauncher and userId: 0
+12-28 17:58:12.724   667   997 W WindowManager: Failed looking up window session=Session{dae81e7 12223:u0a10185} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6410 com.android.server.wm.WindowManagerService.relayoutWindow:2379 com.android.server.wm.Session.relayout:283 
+12-28 17:58:12.729   667   997 W WindowManager: Cannot find window which accessibility connection is added to
+12-28 17:58:12.732   667   997 W WindowManager: Failed looking up window session=Session{dae81e7 12223:u0a10185} callers=com.android.server.wm.WindowManagerService.removeClientToken:2135 com.android.server.wm.Session.remove:270 android.view.IWindowSession$Stub.onTransact:696 
+12-28 17:58:12.733   667  1211 W WindowManager: Failed looking up window session=Session{dae81e7 12223:u0a10185} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6410 com.android.server.wm.WindowManagerService.finishDrawingWindow:2888 com.android.server.wm.Session.finishDrawing:321 
+12-28 17:58:14.425  1597 13638 W FeatureMgr: Attempted to request and unrequest the same feature: appsearch_impl. Ignoring unrequest.
+12-28 17:58:14.425  1597 13638 W FeatureMgr: Attempted to request and unrequest the same feature: wasmlibs. Ignoring unrequest.
+12-28 17:58:14.452  1597 13638 W ZappDownloader: No successful Zapp module downloads for requested modules [MlkitOcrCommon.optional:252635100800:permitMetered, VisionOcr.optional:252635100000:permitMetered, TfliteDynamiteDynamite.integ:264010405100800:permitMetered].
+12-28 17:58:14.458  1597 13638 W ChimeraConfigService: Retry attempt was throttled. [CONTEXT service_id=264 ]
+12-28 17:58:14.465  1597 13637 W Vision  : Request for optional module download of ocr failed. Request again.
+12-28 17:58:14.465  1597 13637 W Vision  : Would have logged:
+12-28 17:58:14.465  1597 13637 W Vision  : # gptm@37884fe7
+12-28 17:58:14.918   667  1211 W AppOps  : Noting op not finished: uid 10146 pkg com.google.android.gms code 113 startTime of in progress event=1798479139823
+12-28 17:58:14.922   667   997 W AppOps  : Noting op not finished: uid 10146 pkg com.google.android.gms code 79 startTime of in progress event=1798479180512
+12-28 17:58:15.919   667  2377 W AppOps  : Noting op not finished: uid 10146 pkg com.google.android.gms code 113 startTime of in progress event=1798479139823
+12-28 17:58:16.371   667  3326 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-28 17:58:16.505 13647 13647 W screencap: Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: SurfaceFlingerAIDL
+12-28 17:58:16.506 13647 13647 W BpBinder: Linking to death on android.gui.ISurfaceComposer but there are no threads (yet?) listening to incoming transactions. See ProcessState::startThreadPool and ProcessState::setThreadPoolMaxThreadCount. Generally you should setup the binder threadpool before other initialization steps.
+12-28 17:58:16.507 13647 13647 W ProcessState: Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-28 17:58:16.510   543   572 E HwcComposer: getLuts failed Status(-8, EX_SERVICE_SPECIFIC): '8: '
+12-28 17:58:16.510   543   572 E HWComposer: getLuts: getLuts failed for display 4619827259835644672: UNSUPPORTED (8)
+12-28 17:58:17.720 13653 13653 W dumpsys : Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: gfxinfo
+12-28 17:58:38.891     0     0 W healthd : battery l=100 v=5000 t=25.0 h=2 st=2 c=900000 fc=3000000 cc=10 chg=a
+12-28 17:58:47.824 13661 13661 W dumpsys : Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: gfxinfo
+12-28 17:58:47.857  3890  3985 W BugleSpam: trimming memory: closing msg model.
+12-28 17:58:47.858  3890  3985 W Bugle   : TextClassifierLibManagerImpl: Reclaiming memory at level: 40
+12-28 17:58:47.887  2372  2384 W id.partnersetup: Reducing the number of considered missed Gc histogram windows from 154 to 100
+12-28 17:58:47.899 13665 13665 W dumpsys : Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: meminfo
+12-28 17:58:48.488  1447 11799 E GmsTaskScheduler: sendWakeUpEvent called on SchedulerClientBroadcastStrategy
+12-28 17:58:48.488  1447 11799 E GmsTaskScheduler: sendWakeUpEvent called on SchedulerClientBroadcastStrategy
+12-28 17:59:09.672   667   997 W ActivityTaskManager: callingPackage for (uid=2000, pid=13790) has no WPC
+12-28 17:59:09.673   667   997 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_OVERRIDE
+12-28 17:59:09.673   667   997 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_FULLSCREEN_OVERRIDE
+12-28 17:59:09.673   667   997 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_RESIZEABLE_ACTIVITY_OVERRIDES
+12-28 17:59:09.673   667   997 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_MIN_ASPECT_RATIO_OVERRIDE
+12-28 17:59:09.678   667   997 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_ORIENTATION_OVERRIDE
+12-28 17:59:09.686  1393  1393 W SplitSelectStateCtor: Missing session instanceIds
+12-28 17:59:09.687   667  2380 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ENABLE_FAKE_FOCUS
+12-28 17:59:09.688   667  2380 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.706   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.706   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.706   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.706   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.706   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.706   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.706   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.706   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.706   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.706   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.706   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.707   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.708   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.708   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.708   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.708   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.708   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.708   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.708   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.708   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.708   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.708   667   695 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.708   667   695 W ProcessStats: Tracking association SourceState{8397ca8 system/1000 BFgs #8359} whose proc state 4 is better than process ProcessState{33721c9 com.google.android.ext.services/10204 pkg=com.google.android.ext.services} proc state 15 (2 skipped)
+12-28 17:59:09.712   611  6437 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.712   611  6437 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:09.717 12223 12246 W HWUI    : Image decoding logging dropped!
+12-28 17:59:09.730  5671  5693 W HWUI    : Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-28 17:59:09.836  5671  5671 W HWUI    : Image decoding logging dropped!
+12-28 17:59:09.837  5671  5671 W HWUI    : Image decoding logging dropped!
+12-28 17:59:09.846  5671  5671 W HWUI    : Image decoding logging dropped!
+12-28 17:59:09.946   667   667 W Looper  : Slow dispatch took 102ms main app=system_server main=true group=FOREGROUND h=com.android.server.power.Notifier$NotifierHandler c=com.android.server.power.Notifier$$ExternalSyntheticLambda2@d73775a m=0
+12-28 17:59:10.082  1393  1401 W System  : A resource failed to call release. 
+12-28 17:59:10.194  1393  1403 E FrameEvents: addRelease: Did not find frame.
+12-28 17:59:10.406   543   543 E SurfaceFlinger: Out of order buffers detected for RequestedLayerState{com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity#4574 parentId=4571} producedId=36 frameNumber=44 -> producedId=36 frameNumber=2
+12-28 17:59:10.471   667   695 W system_server: Long monitor contention with owner android.anim (696) at void com.android.server.wm.AbsAppSnapshotController.lambda$recordSnapshotInner$0(com.android.server.wm.WindowContainer, java.util.function.Consumer, android.window.TaskSnapshot)(AbsAppSnapshotController.java:208) waiters=0 in void com.android.server.wm.WindowManagerService$H.handleMessage(android.os.Message) for 313ms
+12-28 17:59:10.475 12223 12238 W Looper  : Slow dispatch took 313ms wmshell.main app=com.android.systemui main=false group=TOP_APP h=android.os.Handler c=com.android.wm.shell.transition.Transitions$TransitionPlayerImpl$$ExternalSyntheticLambda0@97e7017 m=0
+12-28 17:59:10.487 12223 12238 W Looper  : Slow delivery took 277ms wmshell.main app=com.android.systemui main=false group=TOP_APP h=android.os.Handler c=com.android.wm.shell.transition.RemoteTransitionHandler$1$$ExternalSyntheticLambda0@2f54c22 m=0
+12-28 17:59:10.501   543   543 E SurfaceFlinger: Out of order buffers detected for RequestedLayerState{com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity#4574 parentId=4571} producedId=36 frameNumber=44 -> producedId=36 frameNumber=3
+12-28 17:59:10.512 12223 12238 W Looper  : Drained
+12-28 17:59:10.520   667  1211 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.android.apps.nexuslauncher and userId: 0
+12-28 17:59:10.521  1762  1762 W NotificationCenter: NotificationCenter$NotificationQueue.notifyPendingNotificationsOnExecutor():877 Heavy notify work detected on UI thread: [kig->jjs] takes 22ms
+12-28 17:59:10.559   611  1565 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:10.559   611  1565 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:10.637   543   543 E SurfaceFlinger: Out of order buffers detected for RequestedLayerState{com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity#4574 parentId=4571} producedId=36 frameNumber=44 -> producedId=36 frameNumber=4
+12-28 17:59:10.637   667  1211 W WindowManager: Failed looking up window session=Session{dae81e7 12223:u0a10185} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6410 com.android.server.wm.WindowManagerService.relayoutWindow:2379 com.android.server.wm.Session.relayout:283 
+12-28 17:59:10.639   667  1211 W WindowManager: Cannot find window which accessibility connection is added to
+12-28 17:59:10.642   667   997 W WindowManager: Failed looking up window session=Session{dae81e7 12223:u0a10185} callers=com.android.server.wm.WindowManagerService.removeClientToken:2135 com.android.server.wm.Session.remove:270 android.view.IWindowSession$Stub.onTransact:696 
+12-28 17:59:11.207   611  1565 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.208   611  1565 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.234   611  1565 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.234   611  1565 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.236   667   667 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-28 17:59:11.236   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.236   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.236   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.236   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.236   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.236   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.237   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.237   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.237   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.237 12223 12223 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-28 17:59:11.237   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.237   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.237   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.237   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.237   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.237   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.237   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.237   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.237   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.237   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.237   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.237   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.237   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.237   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.237   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.238   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.238   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.238   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.238   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.238   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.238   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.238   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.238   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.238   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.238   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.238   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.238   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.238 12223 12223 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-28 17:59:11.238   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.238   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.238   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.238   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.238   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.239   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.239   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.239   667   667 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.280 13520 13520 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=false callback=android.view.ViewRootImpl$$ExternalSyntheticLambda13@6702238
+12-28 17:59:11.280   667  2377 W WindowManager: Failed looking up window session=Session{2a5272a 13520:u0a10218} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6410 com.android.server.wm.Session.setOnBackInvokedCallbackInfo:1002 android.view.IWindowSession$Stub.onTransact:1156 
+12-28 17:59:11.281   611  2597 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.281   611  2597 W IPCThreadState: Sending oneway calls to frozen process.
+12-28 17:59:11.282   667  2377 W WindowManager: Cannot find window which accessibility connection is added to
+12-28 17:59:11.282   667  2377 W WindowManager: Failed looking up window session=Session{2a5272a 13520:u0a10218} callers=com.android.server.wm.WindowManagerService.removeClientToken:2135 com.android.server.wm.Session.remove:270 android.view.IWindowSession$Stub.onTransact:696 
+12-28 17:59:11.283 13520 13520 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=false callback=android.view.ViewRootImpl$$ExternalSyntheticLambda13@540ca03
+12-28 17:59:11.283   667  2377 W WindowManager: Failed looking up window session=Session{2a5272a 13520:u0a10218} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6410 com.android.server.wm.Session.setOnBackInvokedCallbackInfo:1002 android.view.IWindowSession$Stub.onTransact:1156 
+12-28 17:59:11.284   667  2377 W WindowManager: Cannot find window which accessibility connection is added to
+12-28 17:59:11.284   667  2377 W WindowManager: Failed looking up window session=Session{2a5272a 13520:u0a10218} callers=com.android.server.wm.WindowManagerService.removeClientToken:2135 com.android.server.wm.Session.remove:270 android.view.IWindowSession$Stub.onTransact:696 
+12-28 17:59:11.369   667   695 W ActivityManager: setHasOverlayUi called on unknown pid: 13520
+12-28 17:59:11.461 12223 12223 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-28 17:59:13.183   667  3326 E TaskPersister: File error accessing recents directory (directory doesn't exist?).

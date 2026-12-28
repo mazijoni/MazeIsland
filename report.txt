@@ -1,0 +1,108 @@
+     blur: supported 1, turned off /null; mBlurEnabled=true
+     settled at load 4.15
+ok   the island is on screen
+ok   touches beside the pill reach the app below ([315.0, 315.0, 315.0, 315.0, 315.0, 315.0] of 1080 px taken)
+ok   a clumsy tap opens it (156, 10, moving 0, 0 in 60 ms)
+ok   a clumsy tap opens it (256, 42, moving 12, 5 in 120 ms)
+ok   a clumsy tap opens it (206, 24, moving 4, -10 in 200 ms)
+ok   a clumsy tap opens it (226, 5, moving 0, 0 in 350 ms)
+ok   a tap opens the player
+ok   pause reaches the player
+     blobs: [(8, 54, 403, 222), (8, 230, 403, 358), (8, 366, 403, 433), (8, 441, 403, 617), (8, 625, 202, 686), (210, 625, 403, 686), (8, 694, 202, 757), (210, 694, 403, 757)]
+ok   next reaches the player
+ok   tapping the bar seeks to the middle
+ok   like reaches the player
+ok   touching outside closes it
+ok   a swipe on the pill skips back
+ok   pausing closes it again (beside it: (0, 0, 0), then (228, 231, 242))
+ok   pulling the pill down opens it
+     (no blob number 2, there are 0)
+FAIL the brightness slider works (now 102)
+ok   an incoming call opens by itself
+ok   answer reaches the phone app
+ok   the settings screen has a try-it button
+ok   messages open once turned on
+ok   the reply arrives
+ok   hidden in landscape
+ok   every settings page opens (13 of 13)
+ok   darkness shows for acrylic
+ok   and not for black
+ok   the plus moves a slider one step (['26'] to ['27'])
+ok   dragging moves a row (Timers and calls, Quick controls, Shortcuts, Notes, Music, Weather)
+ok   so does holding one (Notes, Timers and calls, Quick controls, Shortcuts, Music, Weather)
+ok   the island follows ([168, 128, 66, 176, 62, 62, 62, 62] to [176, 66, 168, 62, 62, 62, 62])
+ok   and remembers it ([176, 66, 168, 62, 62, 62, 62])
+ok   and can be put back ([168, 128, 66, 176, 62, 62, 62, 62])
+ok   every section is there after unlocking ([168, 128, 66, 176, 62, 62, 62, 62])
+ok   and after an update ([168, 128, 66, 176, 62, 62, 62, 62])
+ok   the weather is known (weather: none, org.json.JSONException: End of input at character 0 of )
+ok   lyrics are found (lyrics: 37 lines)
+ok   edge light can be turned on
+ok   the edge light leaves again
+ok   the warm screen is on
+ok   reset turns it off
+ok   the side bar opens ([297, 216, 403, 515])
+ok   its Wi-Fi button works
+ok   a shortcut gets its icon by itself
+     vg.no 180 px, nrk.no had it, dagbladet.no 228 px, aftenposten.no 180 px, finn.no 192 px, yr.no 192 px, komplett.no 192 px, elkjop.no 48 px, nav.no 180 px, ruter.no 192 px, youtube.com 144 px, reddit.com 128 px, twitch.tv 180 px, discord.com 256 px, netflix.com 64 px, spotify.com 192 px, steampowered.com 256 px, itch.io 144 px, github.com 192 px, wikipedia.org 160 px, chatgpt.com 180 px, claude.ai 180 px, x.com 256 px, instagram.com 32 px, tiktok.com 256 px, amazon.com 48 px, modrinth.com 32 px, curseforge.com none, patreon.com 192 px, maze-development.com 192 px
+ok   websites get their icons (29 of 30, without: curseforge.com)
+ok   the widget is on the home screen and shows the song
+ok   a playlist cover under the player plays it
+ok   pause on the widget works
+ok   play on the widget works
+ok   next on the widget works
+ok   the player's black icons are white ([765, 765])
+ok   like on the widget works
+ok   shuffle on the widget works
+ok   tapping the widget's bar seeks (ps: seek 133)
+ok   a tall widget lists what's next
+ok   tapping a song in the list plays it
+     on screen: Night Drive, Neon Harbor, 02:05, 03:34, Up next, Playlists, Global Warming, Today’s Top Hits, Phone, Messages, Chrome, Gmail
+ok   playlists have their real names
+ok   tapping a playlist plays it
+ok   and the widget follows
+ok   with nothing running it keeps the last song
+ok   the widget's player can be at the bottom
+ok   typing on the screen's keyboard doesn't close it (keyboard up: True)
+ok   both notes are in the list
+ok   a typed website is saved with its own title
+ok   a shared link is saved
+ok   shared text becomes a note
+ok   notes survive a restart
+ok   the app picker opens
+ok   search finds an app
+ok   it was added (6 chosen)
+ok   dragging changes the order (first is now Settings)
+ok   a website can be added
+ok   quiet at 21%
+ok   warns at 20%
+ok   the warning leaves by itself
+ok   warns again at 10%
+ok   the button opens Battery Saver
+ok   gray icons can be turned on
+     =https://nrk.no/... flg=0x10000000 xflg=0x4 cmp=com.android.chrome/com.google.android.apps.chrome.IntentDispatcher} with LAUNCH_MULTIPLE from uid 10216 (BAL_ALLOW_NON_APP_VISIBLE_WINDOW) result code=0
+ok   the website opens in the browser (roid.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity t76})
+     DisplayCutout{insets=Rect(0, 136 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 0 - 0, 0), Rect(0, 0 - 136, 136), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutou
+ok   it finds the camera
+ok   the pinhole option is there
+ok   the closed island is a pinhole (120 dp of touch area, centred at 60 dp)
+ok   the pinhole opens on a tap
+     other apps that crashed: com.android.settings, PID: 1375; com.android.systemui, PID: 1101
+     12-28 17:54:01.683  1101  1268 E AndroidRuntime: java.lang.IllegalArgumentException: Unknown authority com.google.android.flipendo.api
+     lling}@e1439ed, java.util.concurrent.ScheduledThreadPoolExecutor@8433ba9[Running, pool size = 4, active threads = 1, queued tasks = 1, completed tasks = 12430]]
+     y}: java.lang.SecurityException: Failed to find provider com.google.android.flipendo.api for user 0; expected to find a valid ContentProvider for this authority
+     by: java.lang.SecurityException: Failed to find provider com.google.android.flipendo.api for user 0; expected to find a valid ContentProvider for this authority
+     12-28 17:54:29.816  1375  1375 E AndroidRuntime: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3340)
+     12-28 17:54:29.816  1375  1375 E AndroidRuntime: 	at android.os.Parcel.createException(Parcel.java:3324)
+     12-28 17:54:29.816  1375  1375 E AndroidRuntime: 	at android.os.Parcel.readException(Parcel.java:3307)
+     12-28 17:54:29.816  1375  1375 E AndroidRuntime: 	at android.os.Parcel.readException(Parcel.java:3249)
+     12-28 17:54:29.817  1375  1375 E AndroidRuntime: Caused by: android.os.RemoteException: Remote stack trace:
+ok   no crashes
+Rust version, 4.54 MB download
+     nothing showing: 0.07% of one core, 0.0 frames/s, 19 MB
+     song playing   : 3.13% of one core, 13.4 frames/s, 22 MB
+     opening and closing it: 965 ms of CPU each time
+Kotlin version, 13.11 MB download
+     nothing showing: 0.13% of one core, 0.0 frames/s, 60 MB
+     song playing   : 7.17% of one core, 15.1 frames/s, 63 MB
+     opening and closing it: 1384 ms of CPU each time
