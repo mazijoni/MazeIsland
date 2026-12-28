@@ -1,41 +1,48 @@
 # Maze Island 2
 
-An iPhone-style island around your Android phone's camera, rebuilt from scratch in Rust.
+An island around your Android phone's camera that opens into separate see-through blobs, rebuilt from scratch in Rust.
 This branch shares no code with the Kotlin version on `main`.
 
-![The player and the quick controls](docs/cards.jpg)
-![A timer and an incoming call](docs/live.jpg)
-![Closed as a pinhole over a corner camera, and with a song](docs/pinhole.jpg)
-![The low battery warning, and gray shortcuts](docs/battery.jpg)
-![The notes tab: a page, and saved websites](docs/notes.jpg)
+![Open: music, quick controls, shortcuts, facts and notes, each in a blob of its own](docs/open.jpg)
+![On a white screen, a timer with music, and the side bar](docs/more.jpg)
+![The low battery warning](docs/battery.jpg)
 ![The Spotify widget on the home screen](docs/widget.jpg)
 
 ## What it does
 
-- **Music and video:** cover, colors from the cover, a wavy seek bar, swipe to skip, one page per player
-- **Live activities:** timers, stopwatches, calls with answer and decline, navigation, downloads. Two at once: the second gets a bubble
-- **Quick controls:** brightness, volume, flashlight (with dimming on Android 13+), Do Not Disturb, sound mode, rotation, and up to ten shortcuts to apps and websites, in color or gray, that you drag into order
+- **Blobs:** open, the camera and the status bar stay free. Everything gets a blob of its own below them, and you can touch the app in between
+- **Acrylic:** what's behind the blobs is really blurred. You choose how dark and how blurry, or plain black. Android turns blur off during Battery Saver; then they get darker instead
+- **Music and video:** cover, colors from the cover, a wavy seek bar, lyrics, the player's own like button, swipe to skip
+- **Live activities:** timers, stopwatches, calls with answer and decline, navigation, downloads. Closed, a second one gets a bubble
+- **Quick controls:** brightness, volume, flashlight and its strength, Do Not Disturb, sound mode, rotation, and up to ten shortcuts to apps and websites, in color or gray, that you drag into order
+- **Small facts:** weather, internet speed, memory, the next alarm, and how fast it's charging. Measured only while you look
+- **Side bar:** a handle on the edge of the screen with quick buttons and your shortcuts
 - **Messages:** read and reply in the island. Off by default, so Android's own pop-ups are used
-- **Notes:** a tab to write in, with as many pages as you like, and a list of saved websites. Share a link or text from any app to save it. The full list is in the app. Hidden on the lock screen
+- **Notes:** as many pages as you like, and a list of saved websites. Share a link or text from any app to save it. Hidden on the lock screen
 - **Spotify widget:** a big cover, like and shuffle, a bar you can tap to seek, what's next, and your playlists with their covers. Follows Spotify the moment something changes, and keeps the last song when it's closed. Without Spotify it follows any other player
 - **Low battery:** at 20% in orange and at 10% and 5% in red, the screen around the camera fades to black with a battery ring around it. It shows the time left, and knows whether Battery Saver is on
-- **Alerts:** charging, Battery Saver, sound mode, headphones
+- **Alerts:** charging, charged enough, Battery Saver, sound mode, headphones, airplane mode
+- **Extras, off until you turn them on:** light around the edge for notifications, a warm screen for the evening, shake for the flashlight
 - **Gestures:** tap or pull down to open, long press for the app, double tap for the flashlight (or something else)
 - Closed, it can be a pill or just a pinhole over the camera, and it lines itself up with the camera hole
-- Position, size, bounce and more in the app's settings
 
-It needs Android 11 or newer. It only goes online for the icons and names of websites and playlists you add, and asks the site itself.
+It needs Android 11 or newer, and Android 12 for the blur.
+
+It goes online for four things, and each can be turned off: icons and names of websites and playlists you add (from the site itself),
+the weather (open-meteo.com gets the place you chose, or your time zone's city), and lyrics (lrclib.net gets the title and artist, from music apps only).
+
+The blobs, the small facts and the side bar were inspired by [Droidtools](https://github.com/Velocity081/droidtools). No code was taken from it.
 
 ## Compared with the Kotlin version
 
-Measured by `tools/phone_test.py` on the same Android 16 emulator, one after the other (26 December 2026).
+Measured by `tools/phone_test.py` on the same Android 16 emulator, one after the other (28 December 2026).
 The Kotlin app was its released build 44, which is a debug build; part of the gap comes from that.
 
 | | Rust | Kotlin |
 |---|---|---|
-| Download | 4.3 MB | 13.1 MB |
-| Memory, nothing showing | 15 MB | 60 MB |
-| Memory, song playing | 16 MB | 63 MB |
+| Download | 4.5 MB | 13.1 MB |
+| Memory, nothing showing | 19 MB | 60 MB |
+| Memory, song playing | 22 MB | 63 MB |
 | CPU, nothing showing | 0.03% of a core | 0.10% |
 | CPU, song playing | 2.6% of a core | 5.9% |
 | CPU to open and close it | 900 ms | 963 ms |
@@ -44,8 +51,11 @@ An emulator draws without a graphics chip, so the CPU numbers on a phone are low
 
 ## Not here yet
 
-The doorbell widget, YouTube inside the island, the weather, contacts and camera tabs,
-picture-in-picture, Gemini's own look, the choice of status bar icon styles, and hiding Android's own pop-ups.
+From the Kotlin version: the doorbell widget, YouTube inside the island, contacts and camera tabs, picture-in-picture,
+Gemini's own look, and hiding Android's own pop-ups.
+
+From Droidtools: automations, updates of apps from GitHub, screen recording, volume per app, the notification history,
+and everything that needs Shizuku.
 
 ## Install
 
@@ -60,7 +70,7 @@ picture-in-picture, Gemini's own look, the choice of status bar icon styles, and
 crates/core    The engine: state, layout, springs, gestures, drawing. Plain Rust, no dependencies, runs anywhere.
 crates/pictures  Website icons Android can't open: SVG and old .ico files.
 crates/jni     The bridge to Java.
-android/app    Android's side: the overlay window, notifications, media sessions, settings screen.
+android/app    Android's side: the overlay windows, the blur behind them, notifications, media sessions, settings screen.
 android/fake   Pretend music, clock, phone and chat apps for the emulator test.
 ```
 

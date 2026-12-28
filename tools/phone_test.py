@@ -80,6 +80,15 @@ def blobs():
     return [b for b in rects() if b[1] > 45]
 
 
+def blob(i):
+    """One of them, or a guess when it isn't there, so one failure doesn't end the whole test."""
+    all_ = blobs()
+    if i < len(all_):
+        return all_[i]
+    say(f"     (no blob number {i}, there are {len(all_)})")
+    return 8, 58, W - 8, 226
+
+
 def island_height():
     """The window's height in dp: small for the pill. 460 when it's open."""
     if blobs():
@@ -253,7 +262,7 @@ def functions():
     time.sleep(1.2)
     check("pulling the pill down opens it", island_height() > 300)
     shot("05-timer-card")
-    controls = blobs()[2]
+    controls = blob(2)
     swipe(60, controls[1] + 36, 130, controls[1] + 36, 400)
     time.sleep(1)
     shot("06-controls")
@@ -266,7 +275,7 @@ def functions():
     check("an incoming call opens by itself", island_height() > 300)
     shot("07-call")
     # Answer is the right-hand button.
-    tap(W * 0.74, blobs()[0][3] - 34)
+    tap(W * 0.74, blob(0)[3] - 34)
     time.sleep(1)
     check("answer reaches the phone app", "answered" in fake_log())
     fake("clear")
@@ -279,7 +288,7 @@ def functions():
     time.sleep(1.2)
     shot("09-message")
     swipe(200, 600, 200, 200)
-    for i in range(6):
+    for i in range(14):
         if press_text("Notifications"):
             break
         swipe(200, 700, 200, 350, 400)
@@ -290,7 +299,7 @@ def functions():
     fake("message", 3)
     check("messages open once turned on", island_height() > 300)
     shot("11-real-message")
-    tap(W / 2, blobs()[0][3] - 36)
+    tap(W / 2, blob(0)[3] - 36)
     time.sleep(2.5)
     sh("input text On%smy%sway")
     time.sleep(1)
@@ -754,7 +763,7 @@ def low_battery():
     time.sleep(2)
     shot("27-gray-apps")
     # Sixth shortcut: first in the second row.
-    tap(22 + (W - 44) / 10, blobs()[1][1] + 87)
+    tap(22 + (W - 44) / 10, blob(1)[1] + 87)
     time.sleep(4)
     shot("30-website")
     opened = [l for l in adb("logcat", "-d").splitlines() if "START u0" in l and "VIEW" in l and NEW["package"] not in l.split("START")[0]]
