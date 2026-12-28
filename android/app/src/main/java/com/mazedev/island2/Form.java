@@ -45,6 +45,8 @@ final class Form {
         scroll = new ScrollView(a);
         scroll.setBackgroundColor(Ui.BACK);
         scroll.setClipToPadding(false);
+        // With a keyboard Android would turn the whole page gray to say it can be scrolled.
+        scroll.setDefaultFocusHighlightEnabled(false);
         list = new LinearLayout(a);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(dp(16), 0, dp(16), dp(40));

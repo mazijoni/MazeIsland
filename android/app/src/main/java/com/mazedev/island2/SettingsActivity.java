@@ -157,6 +157,8 @@ public final class SettingsActivity extends Activity {
         edge.setOnClickListener(v -> SettingsPage.open(this, SettingsPage.BAR));
         int left = side == 2 ? Gravity.LEFT : Gravity.RIGHT;
         stack.setPadding(dp(side == 2 ? 40 : 14), dp(12), dp(side == 2 ? 14 : 40), dp(18));
+        // In the middle of the phone, not of the blobs.
+        island.setTranslationX(dp(side == 2 ? -13 : 13));
         phone.addView(edge, new FrameLayout.LayoutParams(dp(36), dp(120), left | Gravity.CENTER_VERTICAL));
         return phone;
     }

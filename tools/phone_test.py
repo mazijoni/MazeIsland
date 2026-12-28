@@ -601,6 +601,10 @@ def widget():
     shot("54-widget-stopped")
     check("with nothing running it keeps the last song", "Opening Song" in screen_text())
     fake("clear")
+    find_setting("Spotify widget")
+    shot("55-spotify-page")
+    sh("input keyevent HOME")
+    time.sleep(1)
 
 
 def grow_widget():
@@ -905,6 +909,10 @@ try:
 finally:
     with open("shots/report.txt", "w") as f:
         f.write("\n".join(report) + "\n")
+    try:
+        log = adb("logcat", "-d", "-t", "4000", "*:W")
+    except subprocess.TimeoutExpired:
+        log = "the emulator stopped answering"
     with open("shots/log.txt", "w") as f:
-        f.write(adb("logcat", "-d", "-t", "4000", "*:W"))
+        f.write(log)
 sys.exit(bool(failed))

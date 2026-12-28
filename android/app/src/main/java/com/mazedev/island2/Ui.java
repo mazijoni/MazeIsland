@@ -6,7 +6,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
@@ -132,7 +132,11 @@ final class Ui {
     private static Drawable knob(Context c, int color, int size) {
         GradientDrawable d = shape(color, dp(c, size / 2f));
         d.setSize(dp(c, size), dp(c, size));
-        return new InsetDrawable(d, dp(c, (32 - size) / 2f));
+        // Not an InsetDrawable: Android would make the track smaller by as much.
+        LayerDrawable all = new LayerDrawable(new Drawable[]{d});
+        int around = dp(c, (32 - size) / 2f);
+        all.setLayerInset(0, around, around, around, around);
+        return all;
     }
 
     private Ui() {}

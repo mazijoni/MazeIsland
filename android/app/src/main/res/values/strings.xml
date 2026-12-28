@@ -69,7 +69,7 @@
     <string name="playlists">Playlists</string>
     <string name="playlist">Playlist</string>
     <string name="playlists_how">In Spotify, open a playlist, album or artist, tap Share, then More, and pick Maze Island 2. Or paste a link here.</string>
-    <string name="add_playlist">+ Playlist link</string>
+    <string name="add_playlist">Add by link</string>
     <string name="playlist_link">https://open.spotify.com/playlist/…</string>
     <string name="playlist_wrong">That isn\'t a Spotify playlist, album or artist</string>
     <string name="saved_playlist">Added to the Spotify widget</string>
