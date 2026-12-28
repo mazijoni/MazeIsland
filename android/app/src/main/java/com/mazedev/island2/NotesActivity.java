@@ -39,6 +39,7 @@ public final class NotesActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Ui.load(this);
         notes = Notes.get(this);
         sites = state != null ? state.getBoolean(SITES) : getIntent().getBooleanExtra(SITES, false);
         LinearLayout root = new LinearLayout(this);

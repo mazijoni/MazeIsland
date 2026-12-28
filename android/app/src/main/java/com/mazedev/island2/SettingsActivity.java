@@ -2,277 +2,253 @@ package com.mazedev.island2;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.NotificationManager;
 import android.content.Intent;
-import android.content.res.ColorStateList;
-import android.graphics.Typeface;
-import android.net.Uri;
+import android.graphics.Outline;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
-import android.provider.Settings;
-import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowInsets;
-import android.widget.EditText;
+import android.view.ViewOutlineProvider;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.SeekBar;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.util.ArrayList;
 import java.util.List;
 
-/** Built from the engine's settings table with Android's own controls, so it works with TalkBack and large text. */
+/** The settings' front page: a drawing of the open island. Touch the part you want to change. */
 public final class SettingsActivity extends Activity {
-    private static final int BACK = Ui.BACK, INK = Ui.INK, DIM = Ui.DIM, LINE = Ui.LINE, ACCENT = Ui.ACCENT;
-
-    private LinearLayout list;
-    private int permissionsAt;
-    private TextView appNames;
+    private Form form;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(BACK);
-        scroll.setClipToPadding(false);
-        list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(list);
-        scroll.setOnApplyWindowInsetsListener((v, insets) -> {
-            android.graphics.Insets b = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-            v.setPadding(b.left, b.top, b.right, b.bottom);
-            return insets;
-        });
-        setContentView(scroll);
         build();
+    }
+
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        // Anything here may have changed on another page or in Android's settings.
+        int at = ((View) form.list.getParent()).getScrollY();
+        build();
+        form.list.post(() -> ((View) form.list.getParent()).scrollTo(0, at));
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        // The switches there live in Android's settings, so they may have changed while away.
-        fillPermissions();
-        List<String> names = new ArrayList<>();
-        for (String app : Apps.chosen(this)) names.add(Apps.label(this, app));
-        appNames.setText(names.isEmpty() ? getString(R.string.pick_apps_none) : String.join(", ", names));
-        list.postDelayed(this::fillPermissions, 600);
+        // The service needs a moment to start after it's turned on.
+        if (Hub.island == null) form.list.postDelayed(() -> {
+            if (Hub.island != null && !isDestroyed()) build();
+        }, 700);
     }
 
     private void build() {
+        form = new Form(this);
         TextView title = Ui.title(this, getString(R.string.app_name));
-        title.setPadding(dp(20), dp(44), dp(20), dp(8));
-        list.addView(title);
+        title.setPadding(dp(4), dp(24), dp(4), dp(12));
+        form.list.addView(title);
+        if (Hub.island == null) form.list.addView(turnOn());
 
-        LinearLayout permissions = new LinearLayout(this);
-        permissions.setOrientation(LinearLayout.VERTICAL);
-        permissionsAt = list.getChildCount();
-        list.addView(permissions);
+        form.list.addView(picture());
+        TextView how = Ui.text(this, getString(R.string.touch_a_part), 15, Ui.DIM);
+        how.setGravity(Gravity.CENTER);
+        how.setPadding(0, dp(12), 0, dp(4));
+        form.list.addView(how);
+        form.list.addView(tries());
 
-        list.addView(row(getString(R.string.notes), getString(R.string.notes_hint), null, v -> startActivity(new Intent(this, NotesActivity.class))));
+        form.group("");
+        String look = Prefs.get(this, "style") != 0 ? getString(R.string.look_black) : getString(R.string.look_acrylic, Math.round(Prefs.get(this, "darkness")));
+        entry(R.drawable.ic_look, R.string.page_look, look, SettingsPage.LOOK);
+        entry(R.drawable.ic_alerts, R.string.page_alerts, getString(on("notes") ? R.string.alerts_with : R.string.alerts_without), SettingsPage.ALERTS);
+        Prefs.Spec tap = Prefs.spec("double_tap");
+        entry(R.drawable.ic_touch, R.string.page_touch, getString(R.string.touch_now, tap.choices[(int) Prefs.get(this, tap)]), SettingsPage.TOUCH);
+        entry(R.drawable.ic_extras, R.string.page_extras, getString(R.string.extras_what), SettingsPage.EXTRAS);
 
-        list.addView(row(getString(R.string.spotify_widget), getString(R.string.spotify_widget_hint), null, v -> startActivity(new Intent(this, SpotifyActivity.class))));
+        form.group("");
+        form.add(form.row(Ui.icon(this, R.drawable.ic_widget, Ui.ACCENT), getString(R.string.spotify_widget), getString(R.string.spotify_widget_hint), null,
+                v -> startActivity(new Intent(this, SpotifyActivity.class))), null);
+        int missing = SettingsPage.missing(this);
+        entry(R.drawable.ic_permission, R.string.page_permissions,
+                missing == 0 ? getString(R.string.permissions_all) : getResources().getQuantityString(R.plurals.permissions_missing, missing, missing), SettingsPage.PERMISSIONS);
+        form.add(form.row(Ui.icon(this, R.drawable.ic_reset, Ui.ACCENT), getString(R.string.reset), getString(R.string.reset_hint), null, v -> reset()), null);
+        form.refresh(false);
+    }
 
-        section(getString(R.string.try_it));
+    private boolean on(String key) {
+        return Prefs.get(this, key) != 0;
+    }
+
+    private void entry(int icon, int name, String hint, String page) {
+        form.add(form.row(Ui.icon(this, icon, Ui.ACCENT), getString(name), hint, null, v -> SettingsPage.open(this, page)), null);
+    }
+
+    private View turnOn() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(22), dp(20), dp(22), dp(20));
+        TextView t = Ui.text(this, getString(R.string.island_off), 20, Ui.ON_ACCENT);
+        t.setTypeface(Ui.strong());
+        box.addView(t);
+        TextView h = Ui.text(this, getString(R.string.perm_island_hint), 15, Ui.ON_ACCENT);
+        h.setPadding(0, dp(4), 0, 0);
+        box.addView(h);
+        box.setBackground(Ui.ripple(Ui.shape(Ui.ACCENT, dp(28))));
+        box.setOnClickListener(v -> Apps.start(this, new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.bottomMargin = dp(12);
+        box.setLayoutParams(p);
+        return box;
+    }
+
+    // ---- the drawing ----
+
+    private View picture() {
+        FrameLayout phone = new FrameLayout(this);
+        phone.setClipToOutline(true);
+        phone.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View v, Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(36));
+            }
+        });
+        phone.addView(new Scene(this, false), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        LinearLayout stack = new LinearLayout(this);
+        stack.setOrientation(LinearLayout.VERTICAL);
+        stack.setPadding(dp(14), dp(12), dp(14), dp(18));
+        // The island itself, always black.
+        TextView island = Ui.text(this, getString(R.string.page_island), 15, 0xFFFFFFFF);
+        island.setTypeface(Ui.strong());
+        island.setGravity(Gravity.CENTER);
+        island.setBackground(Ui.ripple(Ui.shape(0xFF000000, dp(24))));
+        island.setOnClickListener(v -> SettingsPage.open(this, SettingsPage.ISLAND));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(132), dp(48));
+        p.gravity = Gravity.CENTER_HORIZONTAL;
+        p.bottomMargin = dp(12);
+        stack.addView(island, p);
+
+        stack.addView(blob(R.drawable.ic_music, R.string.page_music, null, on("media"), SettingsPage.MUSIC, 76));
+        stack.addView(blob(0, R.string.shortcuts, shortcuts(), on("shortcuts"), SettingsPage.SHORTCUTS, 64));
+        stack.addView(blob(R.drawable.ic_note, R.string.notes, null, on("notebook"), SettingsPage.NOTES, 64));
+        String[] keys = {"weather", "alarm", "network", "memory", "power"};
+        int[] icons = {R.drawable.ic_sun, R.drawable.ic_alarm, R.drawable.ic_wifi, R.drawable.ic_memory, R.drawable.ic_bolt};
+        LinearLayout facts = new LinearLayout(this);
+        boolean any = false;
+        for (int i = 0; i < keys.length; i++) {
+            any |= on(keys[i]);
+            facts.addView(Ui.icon(this, icons[i], on(keys[i]) ? 0xFFFFFFFF : 0x4DFFFFFF), cell());
+        }
+        stack.addView(blob(0, R.string.page_facts, facts, any, SettingsPage.FACTS, 64));
+        phone.addView(stack);
+
+        // The side bar's handle, on the side it's really on.
+        int side = (int) Prefs.get(this, "bar");
+        FrameLayout edge = new FrameLayout(this);
+        View handle = new View(this);
+        handle.setBackground(Ui.shape(side == 0 ? 0x66FFFFFF : 0xF2FFFFFF, dp(3)));
+        edge.addView(handle, new FrameLayout.LayoutParams(dp(5), dp(56), Gravity.CENTER));
+        edge.setContentDescription(getString(R.string.page_bar));
+        edge.setBackground(Ui.ripple(null));
+        edge.setOnClickListener(v -> SettingsPage.open(this, SettingsPage.BAR));
+        int left = side == 2 ? Gravity.LEFT : Gravity.RIGHT;
+        stack.setPadding(dp(side == 2 ? 40 : 14), dp(12), dp(side == 2 ? 14 : 40), dp(18));
+        phone.addView(edge, new FrameLayout.LayoutParams(dp(36), dp(120), left | Gravity.CENTER_VERTICAL));
+        return phone;
+    }
+
+    private LinearLayout.LayoutParams cell() {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(24), dp(24));
+        p.leftMargin = dp(8);
+        return p;
+    }
+
+    /** The real icons, as many as fit. */
+    private View shortcuts() {
         LinearLayout row = new LinearLayout(this);
-        row.setPadding(dp(12), 0, dp(12), dp(8));
+        List<String> apps = Apps.chosen(this);
+        for (int i = 0; i < Math.min(5, apps.size()); i++) {
+            ImageView v = new ImageView(this);
+            String app = apps.get(i);
+            Hub.WORK.execute(() -> {
+                android.graphics.Bitmap b = Apps.icon(this, app, dp(48));
+                Hub.MAIN.post(() -> v.setImageBitmap(b));
+            });
+            row.addView(v, cell());
+        }
+        return row;
+    }
+
+    /** One part of the island. What's turned off is only an outline. */
+    private View blob(int icon, int name, View end, boolean there, String page, int height) {
+        LinearLayout b = new LinearLayout(this);
+        b.setGravity(Gravity.CENTER_VERTICAL);
+        b.setPadding(dp(18), 0, dp(16), 0);
+        int ink = there ? 0xFFFFFFFF : 0xB3FFFFFF;
+        if (icon != 0) {
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(24), dp(24));
+            p.rightMargin = dp(12);
+            b.addView(Ui.icon(this, icon, ink), p);
+        }
+        TextView t = Ui.text(this, getString(name), 17, ink);
+        t.setTypeface(Ui.strong());
+        b.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (!there) b.addView(Ui.text(this, getString(R.string.off), 15, ink));
+        else if (end != null) {
+            end.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            b.addView(end);
+        }
+        GradientDrawable plate = Scene.plate(this, there);
+        b.setBackground(Ui.ripple(plate));
+        b.setOnClickListener(v -> SettingsPage.open(this, page));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(height));
+        p.bottomMargin = dp(7);
+        b.setLayoutParams(p);
+        return b;
+    }
+
+    // ---- try it ----
+
+    private View tries() {
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(0, dp(4), 0, dp(4));
+        demo(row, R.string.try_open, () -> Hub.event(Native.OPEN, ""));
         demo(row, R.string.try_song, () -> Demo.song(this));
         demo(row, R.string.try_timer, () -> Demo.timer(this));
         demo(row, R.string.try_message, () -> Demo.message(this));
         demo(row, R.string.try_battery, () -> Hub.event(Native.ALERT, "", 1, 20));
-        demo(row, R.string.try_open, () -> Hub.event(Native.OPEN, ""));
-        list.addView(row);
-
-        String section = "";
-        for (Prefs.Spec s : Prefs.specs()) {
-            if (!s.section.equals(section)) {
-                section(section = s.section);
-                if (s.key.equals("offset_x")) {
-                    list.addView(row(getString(R.string.fit), getString(R.string.fit_hint), null, v -> {
-                        if (Fit.toCamera(this, getWindowManager())) recreate();
-                        else Toast.makeText(this, R.string.fit_failed, Toast.LENGTH_LONG).show();
-                    }));
-                }
-            }
-            if (s.key.equals("network")) list.addView(placeRow());
-            switch (s.type) {
-                case "toggle": toggle(s); break;
-                case "slider": slider(s); break;
-                default: choice(s);
-            }
-        }
-
-        section(getString(R.string.shortcuts));
-        View apps = row(getString(R.string.pick_apps), " ", null, v -> startActivity(new Intent(this, AppsActivity.class)));
-        appNames = (TextView) ((ViewGroup) ((ViewGroup) apps).getChildAt(0)).getChildAt(1);
-        list.addView(apps);
-        list.addView(row(getString(R.string.reset), "", null, v -> {
-            for (Prefs.Spec s : Prefs.specs()) Prefs.set(this, s, s.value);
-            recreate();
-        }));
-        View end = new View(this);
-        list.addView(end, new LinearLayout.LayoutParams(1, dp(48)));
-    }
-
-    private View placeRow() {
-        TextView place = text(Facts.place(this), 15, ACCENT);
-        return row(getString(R.string.place), getString(R.string.place_hint), place, v -> {
-            EditText field = new EditText(this);
-            field.setText(Facts.place(this));
-            field.setSingleLine(true);
-            field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-            field.selectAll();
-            LinearLayout box = new LinearLayout(this);
-            box.setPadding(dp(20), dp(8), dp(20), 0);
-            box.addView(field, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            new AlertDialog.Builder(this).setTitle(R.string.place).setView(box)
-                    .setPositiveButton(android.R.string.ok, (d, which) -> {
-                        Facts.setPlace(this, field.getText().toString());
-                        place.setText(Facts.place(this));
-                    })
-                    .setNegativeButton(android.R.string.cancel, null).show();
-        });
+        HorizontalScrollView scroll = new HorizontalScrollView(this);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setFillViewport(true);
+        scroll.addView(row);
+        return scroll;
     }
 
     private void demo(LinearLayout row, int label, Runnable run) {
-        TextView b = text(getString(label), 15, INK);
+        TextView b = Ui.text(this, getString(label), 15, Ui.INK);
         b.setGravity(Gravity.CENTER);
-        b.setPadding(dp(4), dp(14), dp(4), dp(14));
-        clickable(b, v -> {
+        b.setPadding(dp(14), 0, dp(14), 0);
+        b.setBackground(Ui.ripple(Ui.shape(Ui.CARD, dp(22))));
+        b.setOnClickListener(v -> {
             if (Hub.island == null) Toast.makeText(this, R.string.turn_on_first, Toast.LENGTH_SHORT).show();
             else run.run();
         });
-        row.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44), 1);
+        p.leftMargin = row.getChildCount() == 0 ? 0 : dp(6);
+        row.addView(b, p);
     }
 
-    // ---- permissions ----
-
-    private void fillPermissions() {
-        LinearLayout box = (LinearLayout) list.getChildAt(permissionsAt);
-        box.removeAllViews();
-        permission(box, R.string.perm_island, R.string.perm_island_hint, Hub.island != null,
-                new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-        permission(box, R.string.perm_notify, R.string.perm_notify_hint, Hub.notify != null,
-                new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
-        permission(box, R.string.perm_write, R.string.perm_write_hint, Settings.System.canWrite(this),
-                new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + getPackageName())));
-        permission(box, R.string.perm_quiet, R.string.perm_quiet_hint,
-                getSystemService(NotificationManager.class).isNotificationPolicyAccessGranted(),
-                new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));
-    }
-
-    private void permission(LinearLayout box, int title, int hint, boolean on, Intent open) {
-        TextView state = text(getString(on ? R.string.on : R.string.turn_on), 15, on ? DIM : ACCENT);
-        box.addView(row(getString(title), on ? "" : getString(hint), state, v -> Apps.start(this, open)));
-    }
-
-    // ---- controls ----
-
-    private void toggle(Prefs.Spec s) {
-        Switch w = new Switch(this);
-        w.setChecked(Prefs.get(this, s) != 0);
-        w.setContentDescription(s.label);
-        int[][] states = {{android.R.attr.state_checked}, {}};
-        w.setThumbTintList(new ColorStateList(states, new int[]{ACCENT, 0xFF8A8377}));
-        w.setTrackTintList(new ColorStateList(states, new int[]{0x80C772FE, 0xFF3A342C}));
-        w.setOnCheckedChangeListener((v, on) -> Prefs.set(this, s, on ? 1 : 0));
-        list.addView(row(s.label, s.hint, w, v -> w.toggle()));
-    }
-
-    private void slider(Prefs.Spec s) {
-        TextView value = text("", 15, DIM);
-        View head = row(s.label, s.hint, value, null);
-        head.setPadding(dp(20), dp(12), dp(20), 0);
-        list.addView(head);
-        SeekBar bar = new SeekBar(this);
-        bar.setContentDescription(s.label);
-        bar.setMax(Math.round((s.max - s.min) / s.step));
-        bar.setProgressTintList(ColorStateList.valueOf(ACCENT));
-        bar.setThumbTintList(ColorStateList.valueOf(ACCENT));
-        bar.setProgressBackgroundTintList(ColorStateList.valueOf(0xFF8A8377));
-        bar.setPadding(dp(20), dp(10), dp(20), dp(14));
-        bar.setProgress(Math.round((Prefs.get(this, s) - s.min) / s.step));
-        value.setText(format(s, Prefs.get(this, s)));
-        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar b, int step, boolean user) {
-                float v = s.min + step * s.step;
-                value.setText(format(s, v));
-                if (user) Prefs.set(SettingsActivity.this, s, v);
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar b) {}
-
-            @Override
-            public void onStopTrackingTouch(SeekBar b) {}
-        });
-        list.addView(bar);
-    }
-
-    private static String format(Prefs.Spec s, float v) {
-        return Math.round(v) + s.unit;
-    }
-
-    private void choice(Prefs.Spec s) {
-        TextView value = text(s.choices[(int) Prefs.get(this, s)], 15, ACCENT);
-        list.addView(row(s.label, s.hint, value, v -> new AlertDialog.Builder(this)
-                .setTitle(s.label)
-                .setSingleChoiceItems(s.choices, (int) Prefs.get(this, s), (d, which) -> {
-                    Prefs.set(this, s, which);
-                    value.setText(s.choices[which]);
-                    d.dismiss();
+    private void reset() {
+        new AlertDialog.Builder(this).setTitle(R.string.reset_question).setMessage(R.string.reset_hint)
+                .setPositiveButton(R.string.reset, (d, which) -> {
+                    for (Prefs.Spec s : Prefs.specs()) Prefs.set(this, s, s.value);
+                    build();
                 })
-                .show()));
-    }
-
-    // ---- look ----
-
-    private void section(String name) {
-        View line = new View(this);
-        line.setBackgroundColor(LINE);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
-        p.topMargin = dp(16);
-        list.addView(line, p);
-        TextView t = text(name, 15, ACCENT);
-        t.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
-        t.setPadding(dp(20), dp(20), dp(20), dp(6));
-        t.setAccessibilityHeading(true);
-        list.addView(t);
-    }
-
-    private View row(String title, String hint, View end, View.OnClickListener click) {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(20), dp(12), dp(20), dp(12));
-        row.setMinimumHeight(dp(56));
-        LinearLayout words = new LinearLayout(this);
-        words.setOrientation(LinearLayout.VERTICAL);
-        words.addView(text(title, 16, INK));
-        if (!hint.isEmpty()) {
-            TextView h = text(hint, 14, DIM);
-            h.setPadding(0, dp(2), 0, 0);
-            words.addView(h);
-        }
-        row.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        if (end != null) {
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            p.leftMargin = dp(16);
-            row.addView(end, p);
-        }
-        if (click != null) clickable(row, click);
-        return row;
-    }
-
-    private void clickable(View v, View.OnClickListener click) {
-        Ui.clickable(v, click);
-    }
-
-    private TextView text(String s, float size, int color) {
-        return Ui.text(this, s, size, color);
+                .setNegativeButton(android.R.string.cancel, null).show();
     }
 
     private int dp(float v) {

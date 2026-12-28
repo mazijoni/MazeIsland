@@ -1,4 +1,4 @@
-//! Every setting, in one table. The Android settings screen is built from this, so adding a row here is all it takes.
+//! Every setting, in one table. Android's SettingsPage.java decides which page each one is on.
 
 pub enum Kind {
     Toggle,
@@ -43,64 +43,64 @@ const fn slide(min: f32, max: f32, step: f32, unit: &'static str) -> Kind {
 
 settings! {
     "Fit" {
-        offset_x "Sideways" "0 is the middle. Move it for a corner camera." slide(-180.0, 180.0, 1.0, "") => 0.0;
+        offset_x "Sideways" "For a camera that isn't in the middle." slide(-180.0, 180.0, 1.0, "") => 0.0;
         offset_y "From the top" "" slide(0.0, 40.0, 1.0, "") => 8.0;
         width "Width" "" slide(60.0, 200.0, 2.0, "") => 104.0;
         height "Height" "" slide(22.0, 46.0, 1.0, "") => 32.0;
     }
     "Closed" {
-        closed "Shape when closed" "Pinhole hides the island over the camera until there's music, a timer or a call. Always pinhole waits for your tap." Kind::Choice(&["Pill", "Pinhole", "Always pinhole"]) => 0.0;
+        closed "Shape" "A pinhole only covers the camera, until there's music, a timer or a call. Or always, until you tap it." Kind::Choice(&["Pill", "Pinhole", "Always pinhole"]) => 0.0;
         hole "Pinhole size" "" slide(14.0, 48.0, 1.0, "") => 26.0;
-        blend "Fade the area around the camera" "A soft shadow around the closed pinhole." Kind::Toggle => 0.0;
+        blend "Soft shadow around the pinhole" "" Kind::Toggle => 0.0;
     }
     "Look" {
-        style "Style" "Acrylic is see-through and blurs what's behind it. Android turns the blur off during Battery Saver." Kind::Choice(&["Acrylic", "Black"]) => 0.0;
-        darkness "Acrylic darkness" "" slide(20.0, 95.0, 5.0, "%") => 65.0;
-        blur "Acrylic blur" "" slide(0.0, 100.0, 5.0, "%") => 60.0;
-        glass_pill "Acrylic when closed too" "Off keeps it black, so it blends in with the camera." Kind::Toggle => 0.0;
-        idle_pill "Show when nothing is happening" "Off hides it until there's something to show." Kind::Toggle => 1.0;
-        roundness "Corner roundness when open" "" slide(8.0, 40.0, 1.0, "") => 26.0;
+        style "Blobs are made of" "Android turns the blur off during Battery Saver." Kind::Choice(&["Acrylic", "Black"]) => 0.0;
+        darkness "Darkness" "" slide(20.0, 95.0, 5.0, "%") => 65.0;
+        blur "Blur" "" slide(0.0, 100.0, 5.0, "%") => 60.0;
+        glass_pill "See-through when closed too" "Off keeps it black, so it blends in with the camera." Kind::Toggle => 0.0;
+        idle_pill "Show when nothing's going on" "" Kind::Toggle => 1.0;
+        roundness "Round corners" "" slide(8.0, 40.0, 1.0, "") => 26.0;
         bounce "Bounce" "" slide(0.0, 100.0, 5.0, "%") => 35.0;
         backdrop "Album cover behind the player" "" Kind::Toggle => 1.0;
-        colors "Colors from the album cover" "Off uses plain white." Kind::Toggle => 1.0;
-        gray_apps "Gray app icons" "Takes the color out of the shortcuts in the island." Kind::Toggle => 0.0;
-        wavy "Wavy progress bar" "Moves while a song plays and goes flat when it's paused." Kind::Toggle => 1.0;
-        lyrics "Lyrics in the player" "Looks up the song's words at lrclib.net, which then sees its title and artist." Kind::Toggle => 1.0;
-        equalizer "Moving equalizer" "Off saves a little battery while music plays. It also rests during Battery Saver." Kind::Toggle => 1.0;
+        colors "Colors from the album cover" "" Kind::Toggle => 1.0;
+        gray_apps "Gray app icons" "" Kind::Toggle => 0.0;
+        wavy "Wavy progress bar" "" Kind::Toggle => 1.0;
+        lyrics "Lyrics" "Found on lrclib.net, which gets the song's title and artist." Kind::Toggle => 1.0;
+        equalizer "Moving equalizer" "Off saves a little battery." Kind::Toggle => 1.0;
     }
     "Gestures" {
-        double_tap "Double tap" "" Kind::Choice(&["Nothing", "Flashlight", "Screenshot", "Lock screen", "Camera", "Play or pause", "Notes"]) => 1.0;
-        swipe_skip "Swipe to skip songs" "" Kind::Toggle => 1.0;
+        double_tap "Double tap the island" "" Kind::Choice(&["Nothing", "Flashlight", "Screenshot", "Lock screen", "Camera", "Play or pause", "Notes"]) => 1.0;
+        swipe_skip "Swipe to skip songs" "On the closed island and on the player." Kind::Toggle => 1.0;
         haptics "Vibrate on touch" "" Kind::Toggle => 1.0;
-        auto_close "Close by itself after" "0 keeps it open." slide(0.0, 30.0, 1.0, " s") => 8.0;
+        auto_close "Close by itself after" "" slide(0.0, 30.0, 1.0, " s") => 8.0;
     }
     "What it shows" {
-        media "Music and video" "" Kind::Toggle => 1.0;
+        media "Show what's playing" "Music and video, from any app." Kind::Toggle => 1.0;
         activities "Timers, calls, navigation and downloads" "" Kind::Toggle => 1.0;
-        notes "Notifications" "Messages open in the island and you can reply there. Android's own pop-ups still show too." Kind::Toggle => 0.0;
-        alerts "Charging, sound mode and headphones" "" Kind::Toggle => 1.0;
-        low_battery "Low battery" "At 20% in orange, at 10% and 5% in red." Kind::Toggle => 1.0;
-        charge_limit "Tell me when it's charged to" "0 is off." slide(0.0, 100.0, 5.0, "%") => 0.0;
-        notebook "Notes" "Your own notes and saved websites. Never on the lock screen." Kind::Toggle => 1.0;
+        notes "Messages in the island" "Read and reply there. Android's own pop-ups still show too." Kind::Toggle => 0.0;
+        alerts "Short alerts" "Charging, sound mode, headphones and airplane mode." Kind::Toggle => 1.0;
+        low_battery "Low battery warning" "At 20%, 10% and 5%." Kind::Toggle => 1.0;
+        charge_limit "Tell me when it's charged to" "" slide(0.0, 100.0, 5.0, "%") => 0.0;
+        notebook "Show notes and websites" "Never on the lock screen." Kind::Toggle => 1.0;
         lock_screen "Show on the lock screen" "Private messages stay hidden there." Kind::Toggle => 1.0;
         landscape "Show in landscape" "" Kind::Toggle => 0.0;
     }
     "Blobs when open" {
-        shortcuts "Shortcuts" "Your apps and websites." Kind::Toggle => 1.0;
-        weather "Weather" "From open-meteo.com. Choose your place above." Kind::Toggle => 1.0;
+        shortcuts "Show shortcuts" "" Kind::Toggle => 1.0;
+        weather "Weather" "From open-meteo.com" Kind::Toggle => 1.0;
         network "Internet speed" "" Kind::Toggle => 1.0;
         memory "Memory" "" Kind::Toggle => 1.0;
         alarm "Next alarm" "" Kind::Toggle => 1.0;
         power "Charging speed" "While it's charging." Kind::Toggle => 1.0;
     }
     "Side bar" {
-        bar "Side bar" "A small handle on the edge of the screen. Tap it for quick buttons and your shortcuts." Kind::Choice(&["Off", "Right", "Left"]) => 1.0;
+        bar "Where it is" "Tap or pull the handle for quick buttons and your shortcuts." Kind::Choice(&["Off", "Right", "Left"]) => 1.0;
         bar_place "Handle height" "" slide(10.0, 90.0, 2.0, "%") => 40.0;
         bar_size "Handle size" "" slide(30.0, 120.0, 5.0, "") => 60.0;
     }
     "Extras" {
         edge_light "Light up the edge for notifications" "In the app's color." Kind::Toggle => 0.0;
-        tint "Warm screen" "A calm orange over everything, for the evening." slide(0.0, 60.0, 5.0, "%") => 0.0;
+        tint "Warm screen" "Easier on your eyes in the evening." slide(0.0, 60.0, 5.0, "%") => 0.0;
         shake "Shake for the flashlight" "" Kind::Toggle => 0.0;
     }
 }

@@ -51,9 +51,13 @@ final class Prefs {
         return store(c).getFloat(s.key, s.value);
     }
 
+    static Spec spec(String key) {
+        for (Spec s : specs()) if (s.key.equals(key)) return s;
+        throw new IllegalArgumentException(key);
+    }
+
     static float get(Context c, String key) {
-        for (Spec s : specs()) if (s.key.equals(key)) return get(c, s);
-        return 0;
+        return get(c, spec(key));
     }
 
     static void set(Context c, Spec s, float value) {

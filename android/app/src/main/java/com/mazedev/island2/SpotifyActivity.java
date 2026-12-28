@@ -30,6 +30,7 @@ public final class SpotifyActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Ui.load(this);
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(Ui.BACK);
         list = new LinearLayout(this);

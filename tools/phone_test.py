@@ -119,20 +119,68 @@ def touch_area():
     return max(0, right - left)
 
 
-def find_setting(text):
-    """Opens the settings, scrolls until `text` shows, and taps it."""
+def find_setting(text, page=None):
+    """Opens the settings, goes to `page`, scrolls until `text` shows, and taps it."""
     sh(f"am start -n {NEW['package']}/.SettingsActivity")
     time.sleep(3)
-    for _ in range(5):
+    for _ in range(3):
         swipe(200, 300, 200, 800, 100)
     time.sleep(1)
-    for _ in range(16):
-        if press_text(text):
+    for wanted in ([page] if page else []) + [text]:
+        if not scroll_to(wanted):
+            say(f"     (no '{wanted}' in the settings)")
+            return False
+    return True
+
+
+def scroll_to(text):
+    for _ in range(9):
+        if press_text(text) or press("content-desc", text):
             time.sleep(2)
             return True
         swipe(200, 750, 200, 400, 400)
         time.sleep(1)
     return False
+
+
+def pixel(x, y):
+    """The color at this place, in dp."""
+    raw = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True).stdout
+    w = int.from_bytes(raw[:4], "little")
+    at = 16 + 4 * (int(y * density) * w + int(x * density))
+    return tuple(raw[at:at + 3])
+
+
+def settings_pages():
+    """A picture of every page, and whether what doesn't matter is hidden."""
+    sh(f"am start -n {NEW['package']}/.SettingsActivity")
+    time.sleep(3)
+    shot("80-settings")
+    swipe(200, 750, 200, 200, 400)
+    time.sleep(1.5)
+    shot("81-settings-lower")
+    pages = ["Island", "Music", "Shortcuts", "Notes", "Small blobs", "Side bar", "Look", "Messages and alerts", "Touch", "Extras", "Permissions"]
+    there = []
+    for n, page in enumerate(pages):
+        there.append(find_setting(page))
+        shot(f"8{n + 2}-{page.lower().replace(' ', '-')}" if n < 8 else f"9{n - 8}-{page.lower()}")
+    check(f"every settings page opens ({sum(there)} of {len(pages)})", all(there))
+    find_setting("Look")
+    check("darkness shows for acrylic", "Darkness" in screen_text())
+    press_text("Black")
+    time.sleep(1.5)
+    check("and not for black", "Darkness" not in screen_text())
+    shot("93-look-black")
+    press_text("Acrylic")
+    time.sleep(1)
+    find_setting("Round corners", "Look")
+    before = re.findall(r'text="(\d+)"', screen_text())
+    press("content-desc", "Round corners, more")
+    time.sleep(1)
+    after = re.findall(r'text="(\d+)"', screen_text())
+    check(f"the plus moves a slider one step ({before} to {after})", before != after)
+    sh("input keyevent HOME")
+    time.sleep(1)
 
 
 def enable(app):
@@ -264,9 +312,10 @@ def functions():
     check("a swipe on the pill skips back", "previous" in fake_log())
     if "previous" not in fake_log():
         say("     " + " | ".join(l[-60:] for l in fake_log().splitlines()[-6:]) + f" | open: {bool(blobs())}")
-    playing = touch_area()
+    # The island is wider with a song: 56 dp from the middle is only black then.
+    beside = pixel(W / 2 - 56, 24)
     fake("pause", 3.5)
-    check(f"pausing closes it again ({playing} px, then {touch_area()})", touch_area() < playing)
+    check(f"pausing closes it again (beside it: {beside}, then {pixel(W / 2 - 56, 24)})", max(beside) < 12 < max(pixel(W / 2 - 56, 24)))
     shot("02b-paused")
     fake("song")
 
@@ -301,12 +350,7 @@ def functions():
     check("the settings screen has a try-it button", press_text("Message"))
     time.sleep(1.2)
     shot("09-message")
-    swipe(200, 600, 200, 200)
-    for i in range(14):
-        if press_text("Notifications"):
-            break
-        swipe(200, 700, 200, 350, 400)
-        time.sleep(1)
+    find_setting("Messages in the island", "Messages and alerts")
     shot("10-settings-more")
     sh("input keyevent HOME")
     time.sleep(1)
@@ -336,6 +380,7 @@ def functions():
     check("hidden in landscape", "mCurrentRotation=ROTATION_90" not in sh("dumpsys window displays") or re.search(r"Maze Island[^\n]*?NOT_TOUCHABLE", sh("dumpsys input")) is not None)
     sh("settings put system user_rotation 0")
     time.sleep(2)
+    settings_pages()
     extras()
     side_bar()
     site_icons()
@@ -394,7 +439,7 @@ def extras():
     shot("70-lyrics")
     outside()
     fake("end")
-    check("edge light can be turned on", find_setting("Light up the edge for notifications"))
+    check("edge light can be turned on", find_setting("Light up the edge for notifications", "Extras"))
     for _ in range(4):
         if press("content-desc", "Warm screen"):
             break
@@ -410,10 +455,11 @@ def extras():
     check("the edge light leaves again", "Maze Light" not in sh("dumpsys window windows"))
     check("the warm screen is on", "Maze Warm" in sh("dumpsys window windows"))
     fake("clear")
-    find_setting("Reset everything above")
+    find_setting("Start over")
+    press_text("Start over") or press_text("START OVER")
     time.sleep(2)
     check("reset turns it off", "Maze Warm" not in sh("dumpsys window windows"))
-    find_setting("Notifications")
+    find_setting("Messages in the island", "Messages and alerts")
     sh("input keyevent HOME")
     time.sleep(1)
 
@@ -435,7 +481,7 @@ def side_bar():
 
 def site_icons():
     # First a shortcut alone: its icon must show up without the site being in the notes.
-    find_setting("Choose apps and websites")
+    find_setting("Choose apps and websites", "Shortcuts")
     press_text("\\+ Website")
     time.sleep(2)
     sh("input text nrk.no")
@@ -458,7 +504,7 @@ def site_icons():
     without = [n for n in SITES if got.get(n, "none") == "none"]
     say("     " + ", ".join(f"{n} {got.get(n, 'not asked')}" for n in SITES))
     check(f"websites get their icons ({len(SITES) - len(without)} of {len(SITES)}, without: {' '.join(without)})", len(without) <= 5)
-    find_setting("Notes")
+    find_setting("Open your notes", "Notes")
     time.sleep(2.5)
     press("text", "Websites")
     time.sleep(2)
@@ -677,6 +723,8 @@ def notes():
     sh(f"am start -n {NEW['package']}/.SettingsActivity")
     time.sleep(4)
     press_text("Notes")
+    time.sleep(2)
+    press_text("Open your notes")
     time.sleep(3)
     seen = screen_text()
     check("notes survive a restart", all(n in seen for n in ("Milk and bread", "Airship ideas", "Remember the balloon")))
@@ -691,7 +739,7 @@ def notes():
 
 
 def pick_apps():
-    find_setting("Choose apps and websites")
+    find_setting("Choose apps and websites", "Shortcuts")
     time.sleep(2)
     shot("19-apps")
     check("the app picker opens", press_text("Search apps"))
@@ -770,7 +818,7 @@ def low_battery():
     sh("dumpsys battery reset")
     sh("input keyevent HOME")
     time.sleep(2)
-    check("gray icons can be turned on", find_setting("Gray app icons"))
+    check("gray icons can be turned on", find_setting("Gray app icons", "Shortcuts"))
     sh("input keyevent HOME")
     time.sleep(1.5)
     tap(W / 2, 24)
@@ -794,8 +842,10 @@ def pinhole():
     time.sleep(6)
     path = re.search(r"DisplayCutout\{[^\n]*", sh("dumpsys window displays"))
     say("     " + (path[0][:200] if path else "no cutout"))
-    check("it finds the camera", find_setting("Line up with the camera"))
-    find_setting("Shape when closed")
+    check("it finds the camera", find_setting("Line up with the camera", "Island"))
+    for _ in range(3):
+        swipe(200, 300, 200, 800, 100)
+    time.sleep(1)
     check("the pinhole option is there", press_text("Pinhole"))
     time.sleep(1.5)
     shot("15-pinhole-settings")

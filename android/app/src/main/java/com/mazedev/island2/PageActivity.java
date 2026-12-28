@@ -18,6 +18,7 @@ public final class PageActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Ui.load(this);
         notes = Notes.get(this);
         Notes.Page page = notes.find(getIntent().getLongExtra(ID, 0));
         if (page == null) {

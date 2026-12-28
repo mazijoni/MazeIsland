@@ -21,15 +21,14 @@
     <string name="turn_on">Turn on</string>
     <string name="turn_on_first">Turn on the island first</string>
     <string name="perm_island">Island</string>
-    <string name="perm_island_hint">Turn on Maze Island 2 under Accessibility. Without it there\'s no island.</string>
+    <string name="perm_island_hint">Turn on Maze Island 2 under Accessibility.</string>
     <string name="perm_notify">Music, timers and calls</string>
-    <string name="perm_notify_hint">Needs notification access.</string>
+    <string name="perm_notify_hint">Notification access</string>
     <string name="perm_write">Brightness and rotation</string>
-    <string name="perm_write_hint">Needs permission to change system settings.</string>
+    <string name="perm_write_hint">Change system settings</string>
     <string name="perm_quiet">Do Not Disturb and silent mode</string>
-    <string name="perm_quiet_hint">Needs Do Not Disturb access.</string>
+    <string name="perm_quiet_hint">Do Not Disturb access</string>
 
-    <string name="try_it">Try it</string>
     <string name="try_song">Song</string>
     <string name="try_timer">Timer</string>
     <string name="try_message">Message</string>
@@ -40,7 +39,7 @@
     <string name="demo_message">Are you on tonight? We finally got the airship to fly.</string>
 
     <string name="notes">Notes</string>
-    <string name="notes_hint">All your notes and saved websites.</string>
+    <string name="notes_hint">All pages and saved websites</string>
     <string name="websites">Websites</string>
     <string name="just_now">Just now</string>
     <string name="new_page">+ New page</string>
@@ -60,7 +59,7 @@
     <string name="more_for">More for %s</string>
 
     <string name="spotify_widget">Spotify widget</string>
-    <string name="spotify_widget_hint">Put it on your home screen and choose its playlists.</string>
+    <string name="spotify_widget_hint">For your home screen</string>
     <string name="widget_description">What\'s playing, what\'s next, and your playlists</string>
     <string name="widget_start">Tap play to start</string>
     <string name="widget_no_access">Turn on notification access in Maze Island 2 so the widget can see your music.</string>
@@ -90,11 +89,11 @@
     <string name="tomorrow">Tomorrow</string>
     <string name="airplane">Airplane</string>
     <string name="place">Weather for</string>
-    <string name="place_hint">A city or town. It starts with the one of your time zone.</string>
+    <string name="place_hint">City or town</string>
 
     <string name="fit">Line up with the camera</string>
-    <string name="fit_hint">Finds the camera hole and sets the sliders for you.</string>
-    <string name="fit_failed">This phone doesn\'t say where its camera is. Use the sliders.</string>
+    <string name="fit_hint">Finds the camera and moves the island there.</string>
+    <string name="fit_failed">This phone doesn\'t say where its camera is. Use the sliders below.</string>
 
     <string name="shortcuts">Shortcuts</string>
     <string name="pick_apps">Choose apps and websites</string>
@@ -115,5 +114,43 @@
     <string name="move_later">Move later</string>
     <string name="app_chosen">%1$s, shortcut %2$d</string>
     <string name="pick_apps_max">%d shortcuts at most</string>
-    <string name="reset">Reset everything above</string>
+    <string name="reset">Start over</string>
+
+    <!-- Settings -->
+    <string name="touch_a_part">Tap the part you want to change</string>
+    <string name="page_island">Island</string>
+    <string name="page_music">Music</string>
+    <string name="page_facts">Small blobs</string>
+    <string name="page_bar">Side bar</string>
+    <string name="page_look">Look</string>
+    <string name="page_alerts">Messages and alerts</string>
+    <string name="page_touch">Touch</string>
+    <string name="page_extras">Extras</string>
+    <string name="page_permissions">Permissions</string>
+    <string name="look_acrylic">Acrylic, %d%% dark</string>
+    <string name="look_black">Black</string>
+    <string name="alerts_with">Messages open in the island</string>
+    <string name="alerts_without">Alerts and low battery</string>
+    <string name="touch_now">Double tap: %s</string>
+    <string name="extras_what">Edge light, warm screen, shake</string>
+    <string name="permissions_all">All on</string>
+    <plurals name="permissions_missing">
+        <item quantity="one">%d is off</item>
+        <item quantity="other">%d are off</item>
+    </plurals>
+    <string name="perm_blocked">Is a switch gray and won\'t turn on? In Android\'s settings, open Apps, then Maze Island 2, tap the three dots and pick Allow restricted settings.</string>
+    <string name="island_off">Turn on the island</string>
+    <string name="when_closed">When it\'s closed</string>
+    <string name="where">Place and size</string>
+    <string name="when_shown">When to show it</string>
+    <string name="the_player">The player</string>
+    <string name="battery">Battery</string>
+    <string name="notes_open">Open your notes</string>
+    <string name="reset_hint">Puts every setting back. Notes, shortcuts and playlists stay.</string>
+    <string name="reset_question">Start over?</string>
+    <string name="back">Back</string>
+    <string name="off">Off</string>
+    <string name="never">Never</string>
+    <string name="less">%s, less</string>
+    <string name="more">%s, more</string>
 </resources>
