@@ -8,6 +8,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.BitmapShader;
@@ -24,6 +25,7 @@ import android.os.Bundle;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.SizeF;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -35,7 +37,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The home screen widget. It's told about every change by the player itself through {@link MediaWatcher}, so it's never
+ * The home screen widget, made of the same kind of blobs as the island. Android can't blur what's behind a widget, so
+ * they're a bit darker. It's told about every change by the player itself through {@link MediaWatcher}, so it's never
  * behind. After a restart, or when Spotify has been closed, it keeps showing the last song and can start it again.
  */
 public final class SpotifyWidget extends AppWidgetProvider {
@@ -257,8 +260,10 @@ public final class SpotifyWidget extends AppWidgetProvider {
         boolean narrow = s.getWidth() < 200;
         if (s.getHeight() < 100) return narrow ? R.layout.widget_tiny : R.layout.widget_row;
         if (narrow) return R.layout.widget_square;
-        if (s.getHeight() >= 250 && Build.VERSION.SDK_INT >= 31) return R.layout.widget_tall;
-        return s.getHeight() >= 196 && !Spotify.items(c).isEmpty() ? R.layout.widget_mid : R.layout.widget_wide;
+        boolean flip = Prefs.get(c, "widget_flip") != 0;
+        if (s.getHeight() >= 260 && Build.VERSION.SDK_INT >= 31) return flip ? R.layout.widget_tall_flip : R.layout.widget_tall;
+        if (s.getHeight() < 200 || Spotify.items(c).isEmpty()) return R.layout.widget_wide;
+        return flip ? R.layout.widget_mid_flip : R.layout.widget_mid;
     }
 
     private static RemoteViews build(Context c, Track t, SizeF size, int layout) {
@@ -266,9 +271,17 @@ public final class SpotifyWidget extends AppWidgetProvider {
         boolean known = !t.title.isEmpty();
         v.setTextViewText(R.id.title, known ? t.title : "Spotify");
         v.setTextViewText(R.id.artist, known ? t.artist : c.getString(Hub.notify == null ? R.string.widget_no_access : R.string.widget_start));
-        if (t.backdrop != null) v.setImageViewBitmap(R.id.backdrop, t.backdrop);
-        else v.setImageViewResource(R.id.backdrop, R.drawable.widget_plain);
-        if (layout == R.layout.widget_square && t.cover != null) v.setImageViewBitmap(R.id.backdrop, t.cover);
+        boolean tall = layout == R.layout.widget_tall || layout == R.layout.widget_tall_flip;
+        boolean mid = layout == R.layout.widget_mid || layout == R.layout.widget_mid_flip;
+        boolean full = layout == R.layout.widget_square && t.cover != null;
+        boolean behind = full || t.backdrop != null && Prefs.get(c, "backdrop") != 0;
+        v.setViewVisibility(R.id.backdrop, behind ? View.VISIBLE : View.GONE);
+        if (behind) v.setImageViewBitmap(R.id.backdrop, full ? t.cover : t.backdrop);
+        v.setInt(R.id.backdrop, "setImageAlpha", full || Prefs.get(c, "style") != 0 ? 255 : 158);
+        glass(c, v, R.id.player, R.id.player_glass, R.id.player_edge, behind, full);
+        if (tall || mid) glass(c, v, R.id.more, R.id.more_glass, R.id.more_edge, false, false);
+        // Alone it may be lower than its padding would like.
+        if (layout == R.layout.widget_wide) v.setViewPadding(R.id.player_body, dp(c, 12), 0, dp(c, 12), 0);
         if (t.cover != null) v.setImageViewBitmap(R.id.cover, rounded(t.cover, layout == R.layout.widget_tiny || layout == R.layout.widget_row ? 0.14f : 0.09f));
         else v.setImageViewResource(R.id.cover, R.drawable.widget_no_cover);
 
@@ -297,9 +310,34 @@ public final class SpotifyWidget extends AppWidgetProvider {
             v.setOnClickPendingIntent(SEEKS[i], tap(c, SEEK, String.valueOf(part)));
         }
         bar(c, v, t, size);
-        if (layout == R.layout.widget_mid) strip(c, v);
-        if (Build.VERSION.SDK_INT >= 31 && layout == R.layout.widget_tall) lists(c, v, t);
+        if (mid) strip(c, v);
+        if (Build.VERSION.SDK_INT >= 31 && tall) lists(c, v, t);
         return v;
+    }
+
+    /** The settings under Look, on one blob. */
+    private static void glass(Context c, RemoteViews v, int blob, int glass, int edge, boolean behind, boolean clear) {
+        boolean acrylic = Prefs.get(c, "style") == 0;
+        // Without a blur, much lighter than this is hard to read on a busy wallpaper. A cover is darkened less.
+        float dark = !acrylic ? behind ? 0.6f : 1 : Math.max(0.7f, Prefs.get(c, "darkness") / 100) * (behind ? 0.8f : 1);
+        v.setImageViewResource(glass, acrylic ? R.drawable.widget_glass : R.drawable.widget_black);
+        v.setInt(glass, "setImageAlpha", clear ? 0 : Math.round(255 * dark));
+        v.setViewVisibility(edge, acrylic ? View.VISIBLE : View.GONE);
+        // Older Android can't change the outline from here.
+        int round = Build.VERSION.SDK_INT >= 31 ? Math.round(Prefs.get(c, "roundness")) : 26;
+        v.setInt(edge, "setImageLevel", round);
+        if (Build.VERSION.SDK_INT >= 31) v.setViewOutlinePreferredRadius(blob, round, TypedValue.COMPLEX_UNIT_DIP);
+    }
+
+    private static Context waiting;
+    private static final Runnable RESTYLE = () -> push(waiting, true);
+
+    /** A setting it follows may have changed. Waits until a slider stops moving. */
+    static void restyle(Context c, String key) {
+        if (!key.equals("style") && !key.equals("darkness") && !key.equals("roundness") && !key.equals("backdrop") && !key.equals("widget_flip")) return;
+        waiting = c.getApplicationContext();
+        Hub.MAIN.removeCallbacks(RESTYLE);
+        Hub.MAIN.postDelayed(RESTYLE, 250);
     }
 
     static PlaybackState.CustomAction find(List<PlaybackState.CustomAction> all, String... words) {
@@ -342,7 +380,7 @@ public final class SpotifyWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.length, t.duration > 0 ? clock(t.duration) : "");
         float density = c.getResources().getDisplayMetrics().density;
         // Next to the cover, between the two times.
-        float width = Math.max(60, size.getWidth() - 14 * 2 - 96 - 14 - 2 * 40);
+        float width = Math.max(60, size.getWidth() - 12 * 2 - 96 - 14 - 2 * 40);
         v.setImageViewBitmap(R.id.bar, wave(Math.round(width * density), Math.round(20 * density), density,
                 t.duration > 0 ? (float) (now / t.duration) : 0, t.playing, t.accent));
     }
@@ -433,6 +471,9 @@ public final class SpotifyWidget extends AppWidgetProvider {
         v.setViewVisibility(R.id.tab_queue, next.isEmpty() ? View.GONE : View.VISIBLE);
         v.setInt(R.id.tab_queue, "setBackgroundResource", queue ? R.drawable.widget_tab_on : R.drawable.widget_tab);
         v.setInt(R.id.tab_lists, "setBackgroundResource", queue ? R.drawable.widget_tab : R.drawable.widget_tab_on);
+        ColorStateList accent = ColorStateList.valueOf(t.accent);
+        v.setColorStateList(R.id.tab_queue, "setBackgroundTintList", queue ? accent : null);
+        v.setColorStateList(R.id.tab_lists, "setBackgroundTintList", queue ? null : accent);
         v.setTextColor(R.id.tab_queue, queue ? 0xFF000000 : 0xFFFFFFFF);
         v.setTextColor(R.id.tab_lists, queue ? 0xFFFFFFFF : 0xFF000000);
         v.setOnClickPendingIntent(R.id.tab_queue, tap(c, TAB, "queue"));

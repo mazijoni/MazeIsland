@@ -43,7 +43,7 @@ final class Native {
     // Events in.
     static final int SCREEN = 0, SETTING = 1, STATE = 2, CLOCK = 3, MEDIA = 4, MEDIA_GONE = 5, ACTIVITY = 6,
             ACTIVITY_GONE = 7, NOTE = 8, NOTE_GONE = 9, ALERT = 10, APPS = 11, CLOSE = 12, OPEN = 13,
-            PAD = 14, SITE = 15, EDIT_DONE = 16, LYRICS = 17, INFO = 18;
+            PAD = 14, SITE = 15, EDIT_DONE = 16, LYRICS = 17, INFO = 18, ORDER = 19;
 
     // First number of INFO.
     static final int INFO_WEATHER = 0, INFO_NETWORK = 1, INFO_MEMORY = 2, INFO_ALARM = 3, INFO_POWER = 4;

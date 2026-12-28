@@ -4,7 +4,7 @@ use crate::anim::{Spring, Tune};
 use crate::list::{HEADER, List, Rect};
 use crate::model::*;
 use crate::settings::{Set, Settings};
-use crate::stack::{Blob, Part};
+use crate::stack::{Blob, Part, Section};
 use crate::touch::{Hit, Touch};
 
 /// What the small island around the camera shows.
@@ -82,6 +82,8 @@ pub struct Island {
     pub(crate) fade: f32,
 
     pub(crate) blobs: Vec<Blob>,
+    /// Every section once, from the top.
+    pub(crate) order: Vec<Section>,
     pub(crate) blob_id: i32,
     pub(crate) scroll: Spring,
     pub(crate) scrolled: f32,
@@ -162,6 +164,7 @@ impl Island {
             previous: Scene::Idle,
             fade: 1.0,
             blobs: Vec::new(),
+            order: Section::ALL.to_vec(),
             blob_id: 0,
             scroll: rest,
             scrolled: 0.0,
@@ -366,6 +369,10 @@ impl Island {
                 if let Some(m) = self.media.iter_mut().find(|m| m.key == key) {
                     m.lyrics = lyrics(text);
                 }
+            }
+            ev::ORDER => {
+                let wanted: Vec<i32> = nums.iter().map(|&n| n as i32).collect();
+                self.order = Section::sorted(&wanted);
             }
             ev::INFO => {
                 let known = nums.len() > 1;

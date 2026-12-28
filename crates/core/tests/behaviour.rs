@@ -1122,7 +1122,7 @@ fn survives_random_input() {
     for _ in 0..30_000 {
         match rnd(4) {
             0 | 1 => {
-                let kind = rnd(20) as i32;
+                let kind = rnd(21) as i32;
                 let nums: Vec<f64> = (0..rnd(12))
                     .map(|i| match rnd(12) {
                         0 => odd[rnd(5) as usize],
@@ -1257,4 +1257,46 @@ fn every_player_and_the_notes_come_before_the_facts() {
     assert_eq!(all.len(), 9);
     assert!(all[..5].iter().all(|b| b[2] - b[0] > 300.0));
     assert!(all[5..].iter().all(|b| b[2] - b[0] < 220.0));
+}
+
+#[test]
+fn blobs_keep_the_order_someone_chose() {
+    let mut p = Phone::new();
+    facts(&mut p);
+    p.song(1, true);
+    p.event(ev::OPEN, "", &[]);
+    p.run(1200.0);
+    let height = |b: &[f32; 4]| (b[3] - b[1]).round();
+    let before: Vec<f32> = p.blobs().iter().map(height).collect();
+    // Song, controls, notes, two rows of facts.
+    assert_eq!(before.len(), 7);
+    // While it's open: notes and one small one first, then the rest as it was. Nonsense and repeats don't matter.
+    p.event(ev::ORDER, "", &[4.0, 7.0, 99.0, 4.0, -3.0, 2.0]);
+    p.run(1200.0);
+    let mut after = p.blobs();
+    after.sort_by(|a, b| a[1].total_cmp(&b[1]));
+    assert_eq!(after.len(), before.len());
+    assert_eq!(height(&after[0]), before[2], "the notes");
+    assert!(
+        height(&after[1]) == 62.0 && after[1][2] - after[1][0] > 300.0,
+        "a small one alone takes the whole width"
+    );
+    assert_eq!(height(&after[2]), before[1], "the controls");
+    assert_eq!(height(&after[3]), before[0], "the song");
+    p.event(ev::ORDER, "", &[]);
+    p.run(1200.0);
+    let mut back = p.blobs();
+    back.sort_by(|a, b| a[1].total_cmp(&b[1]));
+    assert_eq!(back.iter().map(height).collect::<Vec<_>>(), before);
+}
+
+#[test]
+fn it_never_opens_empty() {
+    let mut p = Phone::new();
+    for off in [Set::controls, Set::shortcuts, Set::notebook, Set::weather] {
+        p.set(off, 0.0);
+    }
+    p.event(ev::OPEN, "", &[]);
+    p.run(800.0);
+    assert_eq!(p.blobs().len(), 1);
 }

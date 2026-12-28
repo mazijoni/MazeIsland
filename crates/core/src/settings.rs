@@ -86,6 +86,7 @@ settings! {
         landscape "Show in landscape" "" Kind::Toggle => 0.0;
     }
     "Blobs when open" {
+        controls "Show quick controls" "Brightness, volume, flashlight and more." Kind::Toggle => 1.0;
         shortcuts "Show shortcuts" "" Kind::Toggle => 1.0;
         weather "Weather" "From open-meteo.com" Kind::Toggle => 1.0;
         network "Internet speed" "" Kind::Toggle => 1.0;
@@ -97,6 +98,9 @@ settings! {
         bar "Where it is" "Tap or pull the handle for quick buttons and your shortcuts." Kind::Choice(&["Off", "Right", "Left"]) => 1.0;
         bar_place "Handle height" "" slide(10.0, 90.0, 2.0, "%") => 40.0;
         bar_size "Handle size" "" slide(30.0, 120.0, 5.0, "") => 60.0;
+    }
+    "Widget" {
+        widget_flip "Player at the bottom" "Of the larger widgets, closer to your thumb." Kind::Toggle => 0.0;
     }
     "Extras" {
         edge_light "Light up the edge for notifications" "In the app's color." Kind::Toggle => 0.0;

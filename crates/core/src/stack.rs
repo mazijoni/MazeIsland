@@ -22,6 +22,50 @@ pub enum Part {
     Notes,
 }
 
+/// What the person can put in their own order. The numbers are the ones of `ev::ORDER`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Section {
+    Activities,
+    Music,
+    Controls,
+    Shortcuts,
+    Notes,
+    Weather,
+    Alarm,
+    Network,
+    Memory,
+    Power,
+}
+
+impl Section {
+    pub const ALL: [Section; 10] = [
+        Section::Activities,
+        Section::Music,
+        Section::Controls,
+        Section::Shortcuts,
+        Section::Notes,
+        Section::Weather,
+        Section::Alarm,
+        Section::Network,
+        Section::Memory,
+        Section::Power,
+    ];
+
+    /// Every section exactly once: the wanted ones first, then whatever wasn't mentioned.
+    pub fn sorted(wanted: &[i32]) -> Vec<Section> {
+        let known = wanted
+            .iter()
+            .filter_map(|&n| Self::ALL.get(usize::try_from(n).ok()?));
+        let mut out: Vec<Section> = Vec::with_capacity(Self::ALL.len());
+        for s in known.chain(&Self::ALL) {
+            if !out.contains(s) {
+                out.push(*s);
+            }
+        }
+        out
+    }
+}
+
 pub(crate) struct Blob {
     pub part: Part,
     /// Stays the same for as long as the blob exists, so its blur can follow it.
@@ -160,50 +204,63 @@ impl Island {
             parts.push(only);
             return parts;
         }
-        if self.settings.on(Set::activities) {
-            let call = |k: Kind| matches!(k, Kind::Call | Kind::Ringing);
-            for first in [true, false] {
-                let some = self.activities.iter().filter(|a| call(a.kind) == first);
-                parts.extend(some.map(|a| Part::Activity(a.key)));
-            }
+        for section in &self.order {
+            self.section(*section, &mut parts);
         }
-        // Every player. Ones that were paused long ago come last.
-        let players = |recent: bool| {
-            let on = self.settings.on(Set::media);
+        // Ones that were paused long ago always come last.
+        self.players(false, &mut parts);
+        if parts.is_empty() {
+            // Everything is turned off, but it was opened for something.
+            parts.push(Part::Controls);
+        }
+        parts
+    }
+
+    fn players(&self, recent: bool, parts: &mut Vec<Part>) {
+        if self.settings.on(Set::media) {
             let some = self
                 .media
                 .iter()
-                .filter(move |m| on && self.worth_showing(m) == recent);
-            some.map(|m| Part::Media(m.key))
-        };
-        parts.extend(players(true));
-        if self.is(state::TORCH) {
-            parts.push(Part::Torch);
+                .filter(|m| self.worth_showing(m) == recent);
+            parts.extend(some.map(|m| Part::Media(m.key)));
         }
-        parts.push(Part::Controls);
-        if self.settings.on(Set::shortcuts) && !self.apps.is_empty() {
-            parts.push(Part::Shortcuts);
-        }
-        if self.notes_allowed() {
-            parts.push(Part::Notes);
-        }
-        for (part, wanted, known) in [
-            (Part::Weather, Set::weather, self.info.weather.is_some()),
-            (Part::Alarm, Set::alarm, self.info.alarm.is_some()),
-            (Part::Network, Set::network, self.info.network.is_some()),
-            (Part::Memory, Set::memory, self.info.memory.is_some()),
-            (
-                Part::Power,
-                Set::power,
-                self.info.power.is_some() && self.is(state::CHARGING),
-            ),
-        ] {
-            if known && self.settings.on(wanted) {
-                parts.push(part);
+    }
+
+    /// Adds what there is to see of this section right now.
+    fn section(&self, section: Section, parts: &mut Vec<Part>) {
+        let info = &self.info;
+        let (part, wanted, there) = match section {
+            Section::Activities => {
+                if self.settings.on(Set::activities) {
+                    let call = |k: Kind| matches!(k, Kind::Call | Kind::Ringing);
+                    for first in [true, false] {
+                        let some = self.activities.iter().filter(|a| call(a.kind) == first);
+                        parts.extend(some.map(|a| Part::Activity(a.key)));
+                    }
+                }
+                return;
             }
+            Section::Music => return self.players(true, parts),
+            Section::Controls => {
+                if self.is(state::TORCH) {
+                    parts.push(Part::Torch);
+                }
+                (Part::Controls, Set::controls, true)
+            }
+            Section::Shortcuts => (Part::Shortcuts, Set::shortcuts, !self.apps.is_empty()),
+            Section::Notes => (Part::Notes, Set::notebook, self.notes_allowed()),
+            Section::Weather => (Part::Weather, Set::weather, info.weather.is_some()),
+            Section::Alarm => (Part::Alarm, Set::alarm, info.alarm.is_some()),
+            Section::Network => (Part::Network, Set::network, info.network.is_some()),
+            Section::Memory => (Part::Memory, Set::memory, info.memory.is_some()),
+            Section::Power => {
+                let there = info.power.is_some() && self.is(state::CHARGING);
+                (Part::Power, Set::power, there)
+            }
+        };
+        if there && self.settings.on(wanted) {
+            parts.push(part);
         }
-        parts.extend(players(false));
-        parts
     }
 
     pub(crate) fn notes_allowed(&self) -> bool {

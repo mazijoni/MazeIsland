@@ -113,6 +113,11 @@ final class Form {
         return this;
     }
 
+    /** The group that's being filled. */
+    LinearLayout current() {
+        return group;
+    }
+
     /** Shows and hides what's needed, and rounds the ends of each group. */
     void refresh(boolean smooth) {
         if (smooth) TransitionManager.beginDelayedTransition(list, new AutoTransition().setDuration(160).setOrdering(AutoTransition.ORDERING_TOGETHER));

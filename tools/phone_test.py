@@ -159,7 +159,7 @@ def settings_pages():
     swipe(200, 750, 200, 200, 400)
     time.sleep(1.5)
     shot("81-settings-lower")
-    pages = ["Island", "Music", "Shortcuts", "Notes", "Small blobs", "Side bar", "Look", "Messages and alerts", "Touch", "Extras", "Permissions"]
+    pages = ["Island", "Music", "Shortcuts", "Notes", "Small blobs", "Side bar", "Look", "Messages and alerts", "Touch", "Extras", "Permissions", "Order", "Quick controls"]
     there = []
     for n, page in enumerate(pages):
         there.append(find_setting(page))
@@ -181,6 +181,79 @@ def settings_pages():
     check(f"the plus moves a slider one step ({before} to {after})", before != after)
     sh("input keyevent HOME")
     time.sleep(1)
+
+
+def where(text, kind="text"):
+    """The middle of the first thing on screen with this text, in pixels."""
+    m = re.search(rf'{kind}="{text}"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', screen_text())
+    return ((int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2) if m else (0, 0)
+
+
+def drag(what, to, hold=False):
+    """Moves a row of the order page onto another one, by its handle or by holding it."""
+    x, y = where(f"Move {what}", "content-desc")
+    _, end = where(f"Move {to}", "content-desc")
+    if hold:
+        x = round(150 * density)
+        sh(f"input motionevent DOWN {x} {y}")
+        time.sleep(1)
+        for i in range(1, 9):
+            sh(f"input motionevent MOVE {x} {y + (end - y) * i // 8}")
+        shot("95-order-dragging")
+        sh(f"input motionevent UP {x} {end}")
+    else:
+        sh(f"input swipe {x} {y} {x} {end} 1200")
+    time.sleep(1.5)
+
+
+def reorder():
+    """The order page moves the blobs of the island, also after a restart."""
+    names = ["Timers and calls", "Music", "Quick controls", "Shortcuts", "Notes", "Weather"]
+    fake("song", 3)
+
+    def heights():
+        sh("input keyevent HOME")
+        time.sleep(1.5)
+        tap(W / 2, 24)
+        time.sleep(3)
+        out = [round(b[3] - b[1]) for b in sorted(blobs(), key=lambda b: (b[1], b[0]))]
+        return out
+
+    before = heights()
+    shot("96-order-before")
+    outside()
+    time.sleep(1.5)
+    find_setting("Order")
+    drag("Music", "Notes")
+    listed = sorted(names, key=lambda n: where(n)[1])
+    check(f"dragging moves a row ({', '.join(listed)})", listed.index("Music") == 4 and listed[1] == "Quick controls")
+    drag("Notes", "Timers and calls", hold=True)
+    listed = sorted(names, key=lambda n: where(n)[1])
+    check(f"so does holding one ({', '.join(listed)})", listed[0] == "Notes")
+    press("content-desc", "Quick controls")
+    time.sleep(1)
+    shot("97-order-changed")
+    after = heights()
+    shot("98-order-after")
+    check(f"the island follows ({before} to {after})", len(after) == len(before) - 1 and after.index(before[0]) > 0)
+    outside()
+    time.sleep(1.5)
+    sh(f"am start -n {NEW['package']}/.SettingsActivity")
+    time.sleep(3)
+    shot("99-settings-order")
+    disable(NEW)
+    enable(NEW)
+    time.sleep(3)
+    again = heights()
+    check(f"and remembers it ({again})", again == after)
+    outside()
+    time.sleep(1.5)
+    find_setting("Quick controls", "Order")
+    scroll_to("Back to the normal order")
+    check(f"and can be put back ({heights()})", heights() == before)
+    outside()
+    time.sleep(1)
+    fake("clear")
 
 
 def enable(app):
@@ -381,6 +454,7 @@ def functions():
     sh("settings put system user_rotation 0")
     time.sleep(2)
     settings_pages()
+    reorder()
     extras()
     side_bar()
     site_icons()
@@ -603,6 +677,17 @@ def widget():
     fake("clear")
     find_setting("Spotify widget")
     shot("55-spotify-page")
+    find_setting("Player at the bottom", "Spotify widget")
+    sh("input keyevent HOME")
+    time.sleep(3)
+    shot("56-widget-flipped")
+    check("the widget's player can be at the bottom", where("Opening Song")[1] > where("Playlists")[1] > 0)
+    find_setting("Player at the bottom", "Spotify widget")
+    find_setting("Black", "Look")
+    sh("input keyevent HOME")
+    time.sleep(3)
+    shot("57-widget-black")
+    find_setting("Acrylic", "Look")
     sh("input keyevent HOME")
     time.sleep(1)
 

@@ -21,7 +21,7 @@ import java.util.List;
 
 /** One page of settings, about one part of the island. */
 public final class SettingsPage extends Activity {
-    static final String ISLAND = "island", MUSIC = "music", SHORTCUTS = "shortcuts", NOTES = "notes", FACTS = "facts", BAR = "bar",
+    static final String ISLAND = "island", ORDER = "order", CONTROLS = "controls", MUSIC = "music", SHORTCUTS = "shortcuts", NOTES = "notes", FACTS = "facts", BAR = "bar",
             LOOK = "look", ALERTS = "alerts", TOUCH = "touch", EXTRAS = "extras", PERMISSIONS = "permissions";
 
     private Form f;
@@ -54,6 +54,11 @@ public final class SettingsPage extends Activity {
         f = new Form(this);
         switch (page) {
             case ISLAND: island(); break;
+            case ORDER: order(); break;
+            case CONTROLS:
+                f.title(getString(R.string.page_controls));
+                f.group("").settings("controls");
+                break;
             case MUSIC: music(); break;
             case SHORTCUTS: shortcuts(); break;
             case NOTES: notes(); break;
@@ -87,6 +92,23 @@ public final class SettingsPage extends Activity {
         }), null);
         f.settings("offset_x", "offset_y", "width", "height");
         f.group(getString(R.string.when_shown)).settings("activities", "lock_screen", "landscape");
+    }
+
+    private void order() {
+        f.title(getString(R.string.page_order));
+        TextView how = Ui.text(this, getString(R.string.order_how), 15, Ui.DIM);
+        how.setPadding(f.dp(4), f.dp(4), f.dp(4), 0);
+        f.list.addView(how);
+        f.group("");
+        new Order(this, f);
+        TextView more = Ui.text(this, getString(R.string.order_more), 15, Ui.DIM);
+        more.setPadding(f.dp(20), f.dp(16), f.dp(20), 0);
+        f.list.addView(more);
+        f.group("");
+        f.add(f.row(null, getString(R.string.order_reset), "", null, v -> {
+            Prefs.setOrder(this, null);
+            build();
+        }), null);
     }
 
     private void music() {

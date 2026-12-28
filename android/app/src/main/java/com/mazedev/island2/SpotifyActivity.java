@@ -60,6 +60,8 @@ public final class SpotifyActivity extends Activity {
             }
         }), null);
 
+        form.settings("widget_flip");
+
         form.group(getString(R.string.playlists));
         List<Spotify.Item> items = Spotify.items(this);
         for (int i = 0; i < items.size(); i++) form.add(row(items.get(i), i > 0), null);

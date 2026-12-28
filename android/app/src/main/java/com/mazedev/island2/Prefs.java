@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /** Saved settings. What exists, and the defaults, come from the engine's table (crates/core/src/settings.rs). */
@@ -64,10 +65,41 @@ final class Prefs {
         store(c).edit().putFloat(s.key, value).apply();
         Hub.event(Native.SETTING, "", s.index, value);
         if (Hub.island != null) Hub.island.settingChanged();
+        SpotifyWidget.restyle(c, s.key);
     }
 
     static void sendAll(Context c) {
         for (Spec s : specs()) Hub.event(Native.SETTING, "", s.index, get(c, s));
+        sendOrder(c);
+    }
+
+    // ---- the order of the sections ----
+
+    /** By the setting that turns each one on. In the engine's numbering, see `Section` in crates/core/src/stack.rs. */
+    static final String[] SECTIONS = {"activities", "media", "controls", "shortcuts", "notebook", "weather", "alarm", "network", "memory", "power"};
+
+    /** Every section once, from the top. */
+    static List<String> order(Context c) {
+        List<String> all = Arrays.asList(SECTIONS), out = new ArrayList<>();
+        for (String key : store(c).getString("order", "").split(",")) if (all.contains(key) && !out.contains(key)) out.add(key);
+        for (String key : all) if (!out.contains(key)) out.add(key);
+        return out;
+    }
+
+    /** Null puts it back as it was. */
+    static void setOrder(Context c, List<String> order) {
+        SharedPreferences.Editor e = store(c).edit();
+        if (order == null) e.remove("order");
+        else e.putString("order", String.join(",", order));
+        e.apply();
+        sendOrder(c);
+    }
+
+    private static void sendOrder(Context c) {
+        List<String> all = Arrays.asList(SECTIONS), order = order(c);
+        double[] nums = new double[order.size()];
+        for (int i = 0; i < nums.length; i++) nums[i] = all.indexOf(order.get(i));
+        Hub.event(Native.ORDER, "", nums);
     }
 
     private Prefs() {}

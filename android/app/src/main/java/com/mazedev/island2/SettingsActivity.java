@@ -62,6 +62,7 @@ public final class SettingsActivity extends Activity {
         form.list.addView(tries());
 
         form.group("");
+        entry(R.drawable.ic_order, R.string.page_order, getString(R.string.order_hint), SettingsPage.ORDER);
         String look = Prefs.get(this, "style") != 0 ? getString(R.string.look_black) : getString(R.string.look_acrylic, Math.round(Prefs.get(this, "darkness")));
         entry(R.drawable.ic_look, R.string.page_look, look, SettingsPage.LOOK);
         entry(R.drawable.ic_alerts, R.string.page_alerts, getString(on("notes") ? R.string.alerts_with : R.string.alerts_without), SettingsPage.ALERTS);
@@ -132,18 +133,20 @@ public final class SettingsActivity extends Activity {
         p.bottomMargin = dp(12);
         stack.addView(island, p);
 
-        stack.addView(blob(R.drawable.ic_music, R.string.page_music, null, on("media"), SettingsPage.MUSIC, 76));
-        stack.addView(blob(0, R.string.shortcuts, shortcuts(), on("shortcuts"), SettingsPage.SHORTCUTS, 64));
-        stack.addView(blob(R.drawable.ic_note, R.string.notes, null, on("notebook"), SettingsPage.NOTES, 64));
-        String[] keys = {"weather", "alarm", "network", "memory", "power"};
-        int[] icons = {R.drawable.ic_sun, R.drawable.ic_alarm, R.drawable.ic_wifi, R.drawable.ic_memory, R.drawable.ic_bolt};
-        LinearLayout facts = new LinearLayout(this);
-        boolean any = false;
-        for (int i = 0; i < keys.length; i++) {
-            any |= on(keys[i]);
-            facts.addView(Ui.icon(this, icons[i], on(keys[i]) ? 0xFFFFFFFF : 0x4DFFFFFF), cell());
+        // In their real order. The small ones are together, where the first of them is.
+        boolean small = false;
+        for (String key : Prefs.order(this)) {
+            switch (key) {
+                case "activities": break;
+                case "media": stack.addView(blob(R.drawable.ic_music, R.string.page_music, null, on("media"), SettingsPage.MUSIC, 72)); break;
+                case "controls": stack.addView(blob(R.drawable.ic_controls, R.string.page_controls, null, on("controls"), SettingsPage.CONTROLS, 60)); break;
+                case "shortcuts": stack.addView(blob(0, R.string.shortcuts, shortcuts(), on("shortcuts"), SettingsPage.SHORTCUTS, 60)); break;
+                case "notebook": stack.addView(blob(R.drawable.ic_note, R.string.notes, null, on("notebook"), SettingsPage.NOTES, 60)); break;
+                default:
+                    if (!small) stack.addView(facts());
+                    small = true;
+            }
         }
-        stack.addView(blob(0, R.string.page_facts, facts, any, SettingsPage.FACTS, 64));
         phone.addView(stack);
 
         // The side bar's handle, on the side it's really on.
@@ -161,6 +164,17 @@ public final class SettingsActivity extends Activity {
         island.setTranslationX(dp(side == 2 ? -13 : 13));
         phone.addView(edge, new FrameLayout.LayoutParams(dp(36), dp(120), left | Gravity.CENTER_VERTICAL));
         return phone;
+    }
+
+    private View facts() {
+        LinearLayout icons = new LinearLayout(this);
+        boolean any = false;
+        for (String key : Prefs.order(this)) {
+            if (!Order.small(key)) continue;
+            any |= on(key);
+            icons.addView(Ui.icon(this, Order.icon(key), on(key) ? 0xFFFFFFFF : 0x4DFFFFFF), cell());
+        }
+        return blob(0, R.string.page_facts, icons, any, SettingsPage.FACTS, 60);
     }
 
     private LinearLayout.LayoutParams cell() {
@@ -248,6 +262,7 @@ public final class SettingsActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(R.string.reset_question).setMessage(R.string.reset_hint)
                 .setPositiveButton(R.string.reset, (d, which) -> {
                     for (Prefs.Spec s : Prefs.specs()) Prefs.set(this, s, s.value);
+                    Prefs.setOrder(this, null);
                     build();
                 })
                 .setNegativeButton(android.R.string.cancel, null).show();

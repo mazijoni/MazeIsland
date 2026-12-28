@@ -119,6 +119,14 @@
     <!-- Settings -->
     <string name="touch_a_part">Tap the part you want to change</string>
     <string name="page_island">Island</string>
+    <string name="page_order">Order</string>
+    <string name="order_hint">Drag the blobs into the order you want</string>
+    <string name="order_how">Drag to move, switch off to hide.</string>
+    <string name="order_more">Messages always come first, and music you paused a while ago comes last. Small blobs share a row when they\'re next to each other.</string>
+    <string name="order_reset">Back to the normal order</string>
+    <string name="order_move">Move %s</string>
+    <string name="order_activities">Timers and calls</string>
+    <string name="page_controls">Quick controls</string>
     <string name="page_music">Music</string>
     <string name="page_facts">Small blobs</string>
     <string name="page_bar">Side bar</string>
@@ -146,7 +154,7 @@
     <string name="the_player">The player</string>
     <string name="battery">Battery</string>
     <string name="notes_open">Open your notes</string>
-    <string name="reset_hint">Puts every setting back. Notes, shortcuts and playlists stay.</string>
+    <string name="reset_hint">Puts every setting back. Your notes, shortcuts and playlists stay.</string>
     <string name="reset_question">Start over?</string>
     <string name="back">Back</string>
     <string name="off">Off</string>

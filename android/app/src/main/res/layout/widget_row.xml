@@ -3,107 +3,123 @@
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_back"
+    android:background="@android:color/transparent"
     android:clipToOutline="true">
 
-    <ImageView
-        android:id="@+id/backdrop"
+    <FrameLayout
+        android:id="@+id/player"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:importantForAccessibility="no"
-        android:scaleType="centerCrop"
-        android:src="@drawable/widget_plain" />
-
-    <ImageView
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:importantForAccessibility="no"
-        android:scaleType="fitXY"
-        android:src="@drawable/widget_dim" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="12dp">
+        android:background="@drawable/widget_blob"
+        android:clipToOutline="true">
 
         <ImageView
-            android:id="@+id/cover"
-            android:layout_width="46dp"
-            android:layout_height="46dp"
-            android:contentDescription="@string/open_spotify"
-            android:scaleType="fitCenter"
-            android:src="@drawable/widget_no_cover" />
+            android:id="@+id/backdrop"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+
+        <ImageView
+            android:id="@+id/player_glass"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_glass_preview" />
 
         <LinearLayout
-            android:id="@+id/words"
-            android:layout_width="0dp"
-            android:layout_marginStart="12dp"
-            android:layout_weight="1"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp">
 
-            <TextView
-                android:id="@+id/title"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="@string/demo_song"
-                android:textColor="#FFFFFF"
-                android:textFontWeight="600"
-                android:textSize="15sp" />
+            <ImageView
+                android:id="@+id/cover"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:contentDescription="@string/open_spotify"
+                android:scaleType="fitCenter"
+                android:src="@drawable/widget_no_cover" />
 
-            <TextView
-                android:id="@+id/artist"
-                android:layout_width="match_parent"
+            <LinearLayout
+                android:id="@+id/words"
+                android:layout_width="0dp"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
                 android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="@string/demo_artist"
-                android:textColor="#CCFFFFFF"
-                android:textSize="13sp" />
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/demo_song"
+                    android:textColor="#FFFFFF"
+                    android:textFontWeight="600"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/artist"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/demo_artist"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/previous"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/previous"
+                android:padding="6dp"
+                android:src="@drawable/ic_previous" />
+
+            <FrameLayout
+                android:layout_width="42dp"
+                android:layout_height="42dp">
+
+                <ImageView
+                    android:id="@+id/play_plate"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/widget_plate" />
+
+                <ImageView
+                    android:id="@+id/play"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/play"
+                    android:padding="8dp"
+                    android:src="@drawable/ic_play"
+                    android:tint="#000000" />
+            </FrameLayout>
+
+            <ImageView
+                android:id="@+id/next"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/next"
+                android:padding="6dp"
+                android:src="@drawable/ic_next" />
         </LinearLayout>
 
         <ImageView
-            android:id="@+id/previous"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/previous"
-            android:padding="6dp"
-            android:src="@drawable/ic_previous" />
-
-        <FrameLayout
-            android:layout_width="42dp"
-            android:layout_height="42dp">
-
-            <ImageView
-                android:id="@+id/play_plate"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:importantForAccessibility="no"
-                android:src="@drawable/widget_plate" />
-
-            <ImageView
-                android:id="@+id/play"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/play"
-                android:padding="8dp"
-                android:src="@drawable/ic_play"
-                android:tint="#000000" />
-        </FrameLayout>
-
-        <ImageView
-            android:id="@+id/next"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/next"
-            android:padding="6dp"
-            android:src="@drawable/ic_next" />
-    </LinearLayout>
+            android:id="@+id/player_edge"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_edge" />
+    </FrameLayout>
 </FrameLayout>

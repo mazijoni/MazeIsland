@@ -21,6 +21,7 @@ pub mod ev {
     pub const EDIT_DONE: i32 = 16; // the keyboard's own "done" key
     pub const LYRICS: i32 = 17; // key | the song's words with times, as an .lrc file
     pub const INFO: i32 = 18; // which numbers... | label, see `info`
+    pub const ORDER: i32 = 19; // the blobs from the top, see `Section`
 }
 
 /// Indices for `ev::STATE`.
